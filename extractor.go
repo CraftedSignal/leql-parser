@@ -75,6 +75,9 @@ type ParseResult struct {
 	ComputedFields map[string]string    `json:"computed_fields,omitempty"` // Map of computed field name -> source field
 	Having         *HavingPredicate     `json:"having,omitempty"`          // Post-aggregation predicate
 	Timeslice      *Timeslice           `json:"timeslice,omitempty"`
+	Projections    []Projection         `json:"projections,omitempty"`
+	Sort           []SortSpecification  `json:"sort,omitempty"`
+	LimitValues    []string             `json:"limit_values,omitempty"`
 	Commands       []string             `json:"commands,omitempty"` // List of commands used in the query (where, groupby, calculate, etc.)
 	Joins          []JoinInfo           `json:"joins,omitempty"`    // Extracted join info (LEQL has no joins; kept for API parity)
 	Errors         []string             `json:"errors,omitempty"`
@@ -105,8 +108,9 @@ type JoinInfo struct {
 
 // conditionExtractor walks the parse tree using the visitor pattern to extract conditions.
 type conditionExtractor struct {
-	budget      *parseBudget
-	knownFields map[string]struct{}
+	budget        *parseBudget
+	knownFields   map[string]struct{}
+	lexicalDamage []sourceSpan
 	*BaseLEQLParserVisitor
 	conditions       []Condition
 	expression       *ConditionExpression
@@ -114,6 +118,9 @@ type conditionExtractor struct {
 	computedFields   map[string]string
 	having           *HavingPredicate
 	timeslice        *Timeslice
+	projections      []Projection
+	sort             []SortSpecification
+	limitValues      []string
 	commands         []string
 	errors           []string
 	currentLogicalOp string
@@ -125,6 +132,7 @@ type conditionExtractor struct {
 type errorListener struct {
 	*antlr.DefaultErrorListener
 	errors []string
+	damage []sourceSpan
 	budget *parseBudget
 }
 
@@ -138,6 +146,15 @@ func (l *errorListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol
 		if len(msg) > 1024 {
 			msg = msg[:1024]
 		}
+	}
+	// Actual lexer failures discard input without producing parser ErrorNodes.
+	// Manual token-boundary diagnostics use the generated lexer instead.
+	if lexer, ok := recognizer.(*antlr.BaseLexer); ok {
+		end := lexer.GetCharIndex() + 1
+		if size := lexer.GetInputStream().Size(); end > size {
+			end = size
+		}
+		l.damage = append(l.damage, sourceSpan{start: lexer.TokenStartCharIndex, end: end})
 	}
 	l.errors = append(l.errors, msg)
 }
@@ -196,6 +213,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 	extractor := &conditionExtractor{
 		budget:           budget,
 		knownFields:      knownFields,
+		lexicalDamage:    lexerErrors.damage,
 		conditions:       make([]Condition, 0),
 		groupByFields:    make([]string, 0),
 		computedFields:   make(map[string]string),
@@ -222,6 +240,9 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		ComputedFields: extractor.computedFields,
 		Having:         extractor.having,
 		Timeslice:      extractor.timeslice,
+		Projections:    extractor.projections,
+		Sort:           extractor.sort,
+		LimitValues:    extractor.limitValues,
 		Commands:       extractor.commands,
 		Joins:          nil,
 		Errors:         allErrors,
@@ -476,36 +497,6 @@ func leqlCalcFunctionWithFieldName(ctx ICalcFunctionWithFieldContext) string {
 	default:
 		return ""
 	}
-}
-
-// visitSelectClause handles the select(...) clause.
-//
-//go:noinline
-func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
-	e.commands = append(e.commands, "select")
-	if ctx == nil || ctx.SelectFieldList() == nil {
-		return
-	}
-	for _, field := range ctx.SelectFieldList().AllSelectField() {
-		identifiers := field.AllIDENTIFIER()
-		if len(identifiers) == 2 && !strings.EqualFold(identifiers[0].GetText(), "as") {
-			e.errors = append(e.errors, "expected AS before select alias "+identifiers[1].GetText())
-		}
-	}
-}
-
-// visitSortClause handles the sort(...) clause.
-//
-//go:noinline
-func (e *conditionExtractor) visitSortClause(_ *SortClauseContext) {
-	e.commands = append(e.commands, "sort")
-}
-
-// visitLimitClause handles the limit(...) clause.
-//
-//go:noinline
-func (e *conditionExtractor) visitLimitClause(_ *LimitClauseContext) {
-	e.commands = append(e.commands, "limit")
 }
 
 // visitTimesliceClause handles the timeslice(...) clause.

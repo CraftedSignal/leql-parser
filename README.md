@@ -140,6 +140,32 @@ output. Quoted commas are part of a field name, not extra arguments. This
 validation does not predict whether the vendor server rejects or ignores an
 unsupported query.
 
+### Projection, sorting, and limit metadata
+
+Both extraction and analysis expose `Projections`, `Sort`, and `LimitValues` in
+source order (`projections`, `sort`, and `limit_values` in JSON). Projections
+retain the field name, authored field `Source` (including quotes), and optional
+`Alias`. Sort criteria retain the authored direction spelling and case:
+`asc`/`ascending` mean ascending and `desc`/`descending` mean descending. An
+explicit `Target` retains its leading `#`, so `desc#key` remains distinct from
+the accepted `desc key` syntax. Omitted targets remain empty.
+
+`LimitValues` preserves every authored numeric token exactly, including signs,
+decimals, and exponents. For example, `limit(100,20)` retains two entries rather
+than reducing them to a single event limit. The parser does not apply runtime
+defaults, repeat missing dimensions, clamp limits, or infer target behavior.
+These fields describe accepted syntax; they do not certify that every accepted
+combination is supported by Rapid7. Existing conditions and command lists are
+retained. Absent clauses omit their metadata, and recovered malformed clauses
+(including discarded lexer text or a SELECT alias without `AS`) do not publish
+partial arguments. Lexer damage is attributed using source positions, preserving
+metadata from neighboring valid clauses and the original diagnostics. Exceeding
+the existing syntax-error budget returns a failure without partial metadata.
+Analysis owns independent copies of all three slices.
+
+Rapid7 documents [SELECT order, aliases, and multidimensional limits](https://docs.rapid7.com/insightidr/components-for-building-a-query/)
+and [sorting directions and `#key`](https://docs.rapid7.com/insightidr/search-your-logs/).
+
 ### Timeslice metadata
 
 `Timeslice` preserves the authored argument and distinguishes a unitless count
