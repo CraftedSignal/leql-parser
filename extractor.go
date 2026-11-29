@@ -1034,7 +1034,10 @@ func (e *conditionExtractor) validateRegexLiteralUses(tree antlr.Tree) {
 		switch parent := literal.GetParent().(type) {
 		case *ValueListItemContext:
 			if list, ok := parent.GetParent().(*ValueListContext); ok {
-				if owner, ok := list.GetParent().(interface{ SetOp() ISetOpContext }); ok && owner.SetOp() != nil {
+				if _, exclusion := list.GetParent().(*NotEqualListConditionContext); exclusion {
+					// != [...] lowers to NOT IN, including regex list items.
+					supported = true
+				} else if owner, ok := list.GetParent().(interface{ SetOp() ISetOpContext }); ok && owner.SetOp() != nil {
 					op := strings.ToLower(owner.SetOp().GetText())
 					supported = op == "in" || op == "iin"
 				}
