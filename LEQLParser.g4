@@ -68,6 +68,7 @@ condition
     | fieldList (comparisonOp | bangOrderingOp) ipValue                    # ipCondition
     | fieldList setOp valueList                          # ipSetCondition
     | allFieldList (comparisonOp | bangOrderingOp) value                   # allFieldsComparisonCondition
+    | allFieldList (comparisonOp | bangOrderingOp) ipValue                 # allFieldsIpCondition
     | allFieldList setOp valueList                      # allFieldsSetCondition
     | allFieldList stringOp value                        # allFieldsStringCondition
     | allFieldList listStringOp valueList                # allFieldsListStringCondition

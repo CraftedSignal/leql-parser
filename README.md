@@ -40,6 +40,8 @@ list string operators accept this form, for example
 Each field retains its typed operand and case flag. An explicit outer
 `NOT (ALL(...) ...)` negates the complete conjunction using Boolean rules;
 it is not equivalent to requiring every field's predicate to fail.
+IP wrappers also accept ALL keys, such as `ALL(source_address,destination_address) = IP(10.0.0.0/8)`,
+which preserves the conjunction of the two CIDR predicates and their typed operands.
 Postfix `ALL(...) NOT ...` forms remain unsupported because their distribution
 is not established here. Existing comma-key OR and ALL-key IN behavior is
 unchanged. See Rapid7's [compound-key rule](https://docs.rapid7.com/insightidr/components-for-building-a-query/#compound-keys).

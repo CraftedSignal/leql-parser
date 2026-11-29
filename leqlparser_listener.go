@@ -112,6 +112,9 @@ type LEQLParserListener interface {
 	// EnterAllFieldsComparisonCondition is called when entering the allFieldsComparisonCondition production.
 	EnterAllFieldsComparisonCondition(c *AllFieldsComparisonConditionContext)
 
+	// EnterAllFieldsIpCondition is called when entering the allFieldsIpCondition production.
+	EnterAllFieldsIpCondition(c *AllFieldsIpConditionContext)
+
 	// EnterAllFieldsSetCondition is called when entering the allFieldsSetCondition production.
 	EnterAllFieldsSetCondition(c *AllFieldsSetConditionContext)
 
@@ -330,6 +333,9 @@ type LEQLParserListener interface {
 
 	// ExitAllFieldsComparisonCondition is called when exiting the allFieldsComparisonCondition production.
 	ExitAllFieldsComparisonCondition(c *AllFieldsComparisonConditionContext)
+
+	// ExitAllFieldsIpCondition is called when exiting the allFieldsIpCondition production.
+	ExitAllFieldsIpCondition(c *AllFieldsIpConditionContext)
 
 	// ExitAllFieldsSetCondition is called when exiting the allFieldsSetCondition production.
 	ExitAllFieldsSetCondition(c *AllFieldsSetConditionContext)

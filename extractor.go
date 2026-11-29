@@ -294,6 +294,8 @@ func (e *conditionExtractor) visit(tree antlr.ParseTree) {
 		e.visitIpSetCondition(ctx)
 	case *AllFieldsComparisonConditionContext:
 		e.visitAllFieldsComparisonCondition(ctx)
+	case *AllFieldsIpConditionContext:
+		e.visitAllFieldsIpCondition(ctx)
 	case *AllFieldsSetConditionContext:
 		e.visitAllFieldsSetCondition(ctx)
 	case *AllFieldsStringConditionContext:
@@ -873,8 +875,20 @@ func (e *conditionExtractor) visitIpCondition(ctx *IpConditionContext) {
 		return
 	}
 	operator, negated := predicateComparison(ctx, e.negated)
+	e.addIPConditions(extractFieldNames(ctx.FieldList()), operator, ctx.IpValue(), negated, "OR")
+}
+
+func (e *conditionExtractor) visitAllFieldsIpCondition(ctx *AllFieldsIpConditionContext) {
+	if ctx.AllFieldList() == nil || (ctx.ComparisonOp() == nil && ctx.BangOrderingOp() == nil) || ctx.IpValue() == nil {
+		return
+	}
+	operator, negated := predicateComparison(ctx, e.negated)
+	e.addIPConditions(extractAllFieldNames(ctx.AllFieldList()), operator, ctx.IpValue(), negated, "AND")
+}
+
+func (e *conditionExtractor) addIPConditions(fields []string, operator string, value IIpValueContext, negated bool, fieldLogicalOp string) {
 	e.budget.reserveOutput(1)
-	operand := ipOperand(ctx.IpValue(), e.budget)
+	operand := ipOperand(value, e.budget)
 	rhs := &operand
 	switch operator {
 	case "=":
@@ -888,7 +902,7 @@ func (e *conditionExtractor) visitIpCondition(ctx *IpConditionContext) {
 			e.errors = append(e.errors, "unsupported IP comparison operator: "+operator)
 		}
 	}
-	e.addOperandConditions(extractFieldNames(ctx.FieldList()), operator, rhs, negated, "OR", false, "")
+	e.addOperandConditions(fields, operator, rhs, negated, fieldLogicalOp, false, "")
 }
 
 func (e *conditionExtractor) visitIpSetCondition(ctx *IpSetConditionContext) {

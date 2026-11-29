@@ -248,6 +248,12 @@ func (s *BaseLEQLParserListener) EnterAllFieldsComparisonCondition(ctx *AllField
 func (s *BaseLEQLParserListener) ExitAllFieldsComparisonCondition(ctx *AllFieldsComparisonConditionContext) {
 }
 
+// EnterAllFieldsIpCondition is called when production allFieldsIpCondition is entered.
+func (s *BaseLEQLParserListener) EnterAllFieldsIpCondition(ctx *AllFieldsIpConditionContext) {}
+
+// ExitAllFieldsIpCondition is called when production allFieldsIpCondition is exited.
+func (s *BaseLEQLParserListener) ExitAllFieldsIpCondition(ctx *AllFieldsIpConditionContext) {}
+
 // EnterAllFieldsSetCondition is called when production allFieldsSetCondition is entered.
 func (s *BaseLEQLParserListener) EnterAllFieldsSetCondition(ctx *AllFieldsSetConditionContext) {}
 
