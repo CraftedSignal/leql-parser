@@ -128,3 +128,7 @@ WS          : [ \t\r\n]+ -> skip ;
 ESCAPED_BARE_VALUE : BARE_VALUE_CHAR* BARE_ESCAPE (BARE_VALUE_CHAR | BARE_ESCAPE)* ;
 fragment BARE_VALUE_CHAR : [a-zA-Z0-9_:.$#@%\-\u0080-\u{10FFFF}] ;
 fragment BARE_ESCAPE : '\\' ~[a-zA-Z0-9\r\n] ;
+
+// Explicit key presence is one token so its trailing slash cannot start a
+// regex spanning a later Boolean sibling. Appended to retain prior token IDs.
+KEY_EXISTS : IDENTIFIER '/' {p.keyPresenceBoundary()}? ;

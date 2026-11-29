@@ -73,7 +73,7 @@ condition
     | allFieldList stringOp value                        # allFieldsStringCondition
     | allFieldList listStringOp valueList                # allFieldsListStringCondition
     | allFieldList (comparisonOp | bangOrderingOp) nocaseValue              # allFieldsNocaseCondition
-    | IDENTIFIER                                        # fieldExistsCondition
+    | (IDENTIFIER | KEY_EXISTS)                         # fieldExistsCondition
     | NUMBER                                            # numberKeywordCondition
     | VARIABLE                                          # variableCondition
     ;
