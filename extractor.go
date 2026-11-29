@@ -384,7 +384,11 @@ func (e *conditionExtractor) mergeClauseExpression(expression *ConditionExpressi
 // visitGroupbyClause handles the groupby(...) clause.
 func (e *conditionExtractor) visitGroupbyClause(ctx *GroupbyClauseContext) {
 	e.commands = append(e.commands, "groupby")
-	for _, fn := range ctx.AllFieldName() {
+	fields := ctx.AllFieldName()
+	if len(fields) > 5 {
+		e.errors = append(e.errors, "groupby supports at most 5 fields")
+	}
+	for _, fn := range fields {
 		e.groupByFields = append(e.groupByFields, stripQuotes(fn.GetText()))
 	}
 }
