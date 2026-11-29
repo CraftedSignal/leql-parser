@@ -121,3 +121,8 @@ fragment LETTER : [a-zA-Z] ;
 
 // Whitespace
 WS          : [ \t\r\n]+ -> skip ;
+
+// Keep unsupported plus-prefixed bare values whole. NUMBER wins equal-length
+// matches for valid signed numbers; longer unit/word suffixes must not become
+// a numeric predicate followed by an implicit keyword condition.
+INVALID_POSITIVE_VALUE : '+' IDENTIFIER ('+' IDENTIFIER)* ;

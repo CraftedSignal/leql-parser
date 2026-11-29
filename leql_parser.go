@@ -51,7 +51,7 @@ func leqlparserParserInit() {
 		"LT", "BANG", "LPAREN", "RPAREN", "LBRACKET", "RBRACKET", "COMMA", "COLON",
 		"DOT", "STAR", "HASH", "IP_CIDR", "REGEX", "TRIPLE_SINGLE_STRING", "TRIPLE_DOUBLE_STRING",
 		"DOUBLE_STRING", "SINGLE_STRING", "NUMBER", "TIME_UNIT", "VARIABLE",
-		"IDENTIFIER", "WS",
+		"IDENTIFIER", "WS", "INVALID_POSITIVE_VALUE",
 	}
 	staticData.RuleNames = []string{
 		"query", "fromClause", "selectClause", "selectFieldList", "selectField",
@@ -65,7 +65,7 @@ func leqlparserParserInit() {
 	}
 	staticData.PredictionContextCache = antlr.NewPredictionContextCache()
 	staticData.serializedATN = []int32{
-		4, 1, 78, 449, 2, 0, 7, 0, 2, 1, 7, 1, 2, 2, 7, 2, 2, 3, 7, 3, 2, 4, 7,
+		4, 1, 79, 449, 2, 0, 7, 0, 2, 1, 7, 1, 2, 2, 7, 2, 2, 3, 7, 3, 2, 4, 7,
 		4, 2, 5, 7, 5, 2, 6, 7, 6, 2, 7, 7, 7, 2, 8, 7, 8, 2, 9, 7, 9, 2, 10, 7,
 		10, 2, 11, 7, 11, 2, 12, 7, 12, 2, 13, 7, 13, 2, 14, 7, 14, 2, 15, 7, 15,
 		2, 16, 7, 16, 2, 17, 7, 17, 2, 18, 7, 18, 2, 19, 7, 19, 2, 20, 7, 20, 2,
@@ -301,85 +301,86 @@ func NewLEQLParser(input antlr.TokenStream) *LEQLParser {
 
 // LEQLParser tokens.
 const (
-	LEQLParserEOF                  = antlr.TokenEOF
-	LEQLParserSELECT               = 1
-	LEQLParserWHERE                = 2
-	LEQLParserGROUPBY              = 3
-	LEQLParserHAVING               = 4
-	LEQLParserCALCULATE            = 5
-	LEQLParserSORT                 = 6
-	LEQLParserLIMIT                = 7
-	LEQLParserTIMESLICE            = 8
-	LEQLParserFROM                 = 9
-	LEQLParserLOOSE                = 10
-	LEQLParserAND                  = 11
-	LEQLParserOR                   = 12
-	LEQLParserNOT                  = 13
-	LEQLParserICONTAINS_ALL_OP     = 14
-	LEQLParserICONTAINS_ANY_OP     = 15
-	LEQLParserCONTAINS_ALL_OP      = 16
-	LEQLParserCONTAINS_ANY_OP      = 17
-	LEQLParserISTARTS_WITH_ANY_OP  = 18
-	LEQLParserSTARTS_WITH_ANY_OP   = 19
-	LEQLParserIENDS_WITH_ANY_OP    = 20
-	LEQLParserENDS_WITH_ANY_OP     = 21
-	LEQLParserISTARTS_WITH_OP      = 22
-	LEQLParserSTARTS_WITH_OP       = 23
-	LEQLParserIENDS_WITH_OP        = 24
-	LEQLParserENDS_WITH_OP         = 25
-	LEQLParserICONTAINS_OP         = 26
-	LEQLParserCONTAINS_OP          = 27
-	LEQLParserIIN_OP               = 28
-	LEQLParserIN_OP                = 29
-	LEQLParserNOCASE               = 30
-	LEQLParserIP_FUNC              = 31
-	LEQLParserALL_FUNC             = 32
-	LEQLParserSTANDARDDEVIATION    = 33
-	LEQLParserPERCENTILE           = 34
-	LEQLParserAVERAGE              = 35
-	LEQLParserUNIQUE               = 36
-	LEQLParserCOUNT                = 37
-	LEQLParserBYTES                = 38
-	LEQLParserPCTL                 = 39
-	LEQLParserSUM                  = 40
-	LEQLParserMIN                  = 41
-	LEQLParserMAX                  = 42
-	LEQLParserSD                   = 43
-	LEQLParserASCENDING            = 44
-	LEQLParserDESCENDING           = 45
-	LEQLParserASC                  = 46
-	LEQLParserDESC                 = 47
-	LEQLParserSTRICT_NEQ           = 48
-	LEQLParserREGEX_NEQ            = 49
-	LEQLParserNEQ                  = 50
-	LEQLParserREGEX_EQ             = 51
-	LEQLParserGTE                  = 52
-	LEQLParserLTE                  = 53
-	LEQLParserSTRICT_EQ            = 54
-	LEQLParserEQ                   = 55
-	LEQLParserGT                   = 56
-	LEQLParserLT                   = 57
-	LEQLParserBANG                 = 58
-	LEQLParserLPAREN               = 59
-	LEQLParserRPAREN               = 60
-	LEQLParserLBRACKET             = 61
-	LEQLParserRBRACKET             = 62
-	LEQLParserCOMMA                = 63
-	LEQLParserCOLON                = 64
-	LEQLParserDOT                  = 65
-	LEQLParserSTAR                 = 66
-	LEQLParserHASH                 = 67
-	LEQLParserIP_CIDR              = 68
-	LEQLParserREGEX                = 69
-	LEQLParserTRIPLE_SINGLE_STRING = 70
-	LEQLParserTRIPLE_DOUBLE_STRING = 71
-	LEQLParserDOUBLE_STRING        = 72
-	LEQLParserSINGLE_STRING        = 73
-	LEQLParserNUMBER               = 74
-	LEQLParserTIME_UNIT            = 75
-	LEQLParserVARIABLE             = 76
-	LEQLParserIDENTIFIER           = 77
-	LEQLParserWS                   = 78
+	LEQLParserEOF                    = antlr.TokenEOF
+	LEQLParserSELECT                 = 1
+	LEQLParserWHERE                  = 2
+	LEQLParserGROUPBY                = 3
+	LEQLParserHAVING                 = 4
+	LEQLParserCALCULATE              = 5
+	LEQLParserSORT                   = 6
+	LEQLParserLIMIT                  = 7
+	LEQLParserTIMESLICE              = 8
+	LEQLParserFROM                   = 9
+	LEQLParserLOOSE                  = 10
+	LEQLParserAND                    = 11
+	LEQLParserOR                     = 12
+	LEQLParserNOT                    = 13
+	LEQLParserICONTAINS_ALL_OP       = 14
+	LEQLParserICONTAINS_ANY_OP       = 15
+	LEQLParserCONTAINS_ALL_OP        = 16
+	LEQLParserCONTAINS_ANY_OP        = 17
+	LEQLParserISTARTS_WITH_ANY_OP    = 18
+	LEQLParserSTARTS_WITH_ANY_OP     = 19
+	LEQLParserIENDS_WITH_ANY_OP      = 20
+	LEQLParserENDS_WITH_ANY_OP       = 21
+	LEQLParserISTARTS_WITH_OP        = 22
+	LEQLParserSTARTS_WITH_OP         = 23
+	LEQLParserIENDS_WITH_OP          = 24
+	LEQLParserENDS_WITH_OP           = 25
+	LEQLParserICONTAINS_OP           = 26
+	LEQLParserCONTAINS_OP            = 27
+	LEQLParserIIN_OP                 = 28
+	LEQLParserIN_OP                  = 29
+	LEQLParserNOCASE                 = 30
+	LEQLParserIP_FUNC                = 31
+	LEQLParserALL_FUNC               = 32
+	LEQLParserSTANDARDDEVIATION      = 33
+	LEQLParserPERCENTILE             = 34
+	LEQLParserAVERAGE                = 35
+	LEQLParserUNIQUE                 = 36
+	LEQLParserCOUNT                  = 37
+	LEQLParserBYTES                  = 38
+	LEQLParserPCTL                   = 39
+	LEQLParserSUM                    = 40
+	LEQLParserMIN                    = 41
+	LEQLParserMAX                    = 42
+	LEQLParserSD                     = 43
+	LEQLParserASCENDING              = 44
+	LEQLParserDESCENDING             = 45
+	LEQLParserASC                    = 46
+	LEQLParserDESC                   = 47
+	LEQLParserSTRICT_NEQ             = 48
+	LEQLParserREGEX_NEQ              = 49
+	LEQLParserNEQ                    = 50
+	LEQLParserREGEX_EQ               = 51
+	LEQLParserGTE                    = 52
+	LEQLParserLTE                    = 53
+	LEQLParserSTRICT_EQ              = 54
+	LEQLParserEQ                     = 55
+	LEQLParserGT                     = 56
+	LEQLParserLT                     = 57
+	LEQLParserBANG                   = 58
+	LEQLParserLPAREN                 = 59
+	LEQLParserRPAREN                 = 60
+	LEQLParserLBRACKET               = 61
+	LEQLParserRBRACKET               = 62
+	LEQLParserCOMMA                  = 63
+	LEQLParserCOLON                  = 64
+	LEQLParserDOT                    = 65
+	LEQLParserSTAR                   = 66
+	LEQLParserHASH                   = 67
+	LEQLParserIP_CIDR                = 68
+	LEQLParserREGEX                  = 69
+	LEQLParserTRIPLE_SINGLE_STRING   = 70
+	LEQLParserTRIPLE_DOUBLE_STRING   = 71
+	LEQLParserDOUBLE_STRING          = 72
+	LEQLParserSINGLE_STRING          = 73
+	LEQLParserNUMBER                 = 74
+	LEQLParserTIME_UNIT              = 75
+	LEQLParserVARIABLE               = 76
+	LEQLParserIDENTIFIER             = 77
+	LEQLParserWS                     = 78
+	LEQLParserINVALID_POSITIVE_VALUE = 79
 )
 
 // LEQLParser rules.

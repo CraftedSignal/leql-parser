@@ -43,7 +43,7 @@ func TestExplicitPositiveNumbersPreserveListAndQuotedKinds(t *testing.T) {
 }
 
 func TestNumericSignsRequireSingleSignAndDigits(t *testing.T) {
-	for _, query := range []string{`where(n=+)`, `where(n=++42)`, `where(n=+-42)`, `where(n=+word)`} {
+	for _, query := range []string{`where(n=+)`, `where(n=++42)`, `where(n=+-42)`, `where(n=+word)`, `where(n=+1e)`, `where(n=+42foo)`, `where(n=+10MB)`, `where(n=+1e-)`, `where(n=+42.foo)`, `where(n=+1e+3foo)`, `where(n=+6.02e+23MB)`} {
 		if result := ExtractConditions(query); len(result.Errors) == 0 {
 			t.Errorf("accepted malformed signed number %q", query)
 		}
