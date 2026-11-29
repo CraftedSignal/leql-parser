@@ -139,3 +139,12 @@ event predicates, and calculation metadata remain available as best-effort
 output. Quoted commas are part of a field name, not extra arguments. This
 validation does not predict whether the vendor server rejects or ignores an
 unsupported query.
+
+### Timeslice metadata
+
+`Timeslice` preserves the authored argument and distinguishes a unitless count
+from a duration such as `30m`. Rapid7 documents unitless counts from 1 through
+200 inclusive; fractional or out-of-range values produce a diagnostic while keeping their
+exact text. Validation uses exact decimal values, including exponent notation: whole-valued
+forms such as `1.0`, `1.5e1`, and `150e-1` are retained, while `1.5` is rejected.
+Duration syntax is preserved without inventing a count bound or rounding policy.
