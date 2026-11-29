@@ -46,7 +46,7 @@ checks both keys, and a following regex, quoted slash, or IP subnet does not
 change the first condition. This corrects earlier releases that interpreted
 some such queries as an adjacent regex. To request the previous ambiguous regex
 meaning explicitly, write a separated keyword and regex, such as
-`where(obj.field1 AND / AND obj.field2/)`, or use an explicit field comparison,
+`where("obj.field1" AND / AND obj.field2/)`, or use an explicit field comparison,
 `where(obj.field1 =~ / AND obj.field2/)`. Unambiguous adjacent regex shorthand
 such as `obj.field1/pattern/` retains its existing interpretation.
 See Rapid7's [key expressions](https://docs.rapid7.com/insightidr/components-for-building-a-query/#key-expressions).

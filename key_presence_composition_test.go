@@ -60,7 +60,7 @@ func TestPresenceBeforeSlashOperandsAndRegexControls(t *testing.T) {
 		{`where(obj.a/ AND /failure/i)`, []string{"obj.a", ""}, []string{"exists", "regex"}, []string{"", "failure"}},
 		{`where(obj.a/ AND msg=/failure/i)`, []string{"obj.a", "msg"}, []string{"exists", "=~"}, []string{"", "failure"}},
 		{`where((obj.a/) AND /failure/i)`, []string{"obj.a", ""}, []string{"exists", "regex"}, []string{"", "failure"}},
-		{`where(obj.a AND / AND obj.b/)`, []string{"", ""}, []string{"keyword", "regex"}, []string{"obj.a", " AND obj.b"}},
+		{`where("obj.a" AND / AND obj.b/)`, []string{"", ""}, []string{"keyword", "regex"}, []string{"obj.a", " AND obj.b"}},
 		{`where(obj.a =~ / AND obj.b/)`, []string{"obj.a"}, []string{"=~"}, []string{" AND obj.b"}},
 	} {
 		for api, parse := range exclusionParseAPIs() {
