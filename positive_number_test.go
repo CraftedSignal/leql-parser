@@ -43,12 +43,24 @@ func TestExplicitPositiveNumbersPreserveListAndQuotedKinds(t *testing.T) {
 }
 
 func TestNumericSignsRequireSingleSignAndDigits(t *testing.T) {
-	for _, query := range []string{`where(n=+)`, `where(n=++42)`, `where(n=+-42)`, `where(n=+word)`, `where(n=+1e)`, `where(n=+42foo)`, `where(n=+10MB)`, `where(n=+1e-)`, `where(n=+42.foo)`, `where(n=+1e+3foo)`, `where(n=+6.02e+23MB)`} {
+	for _, query := range []string{`where(n=+)`, `where(n=++42)`, `where(n=+-42)`, `where(n=+word)`, `where(n=+1e)`, `where(n=+42foo)`, `where(n=+10MB)`, `where(n=+1e-)`, `where(n=+42.foo)`, `where(n=+1e+3foo)`, `where(n=+6.02e+23MB)`, `where(n=+42/foo/)`, `where(n=+42"foo")`, `where(n=+42(foo))`, `where(label="é" AND n=+42/foo/)`} {
 		if result := ExtractConditions(query); len(result.Errors) == 0 {
 			t.Errorf("accepted malformed signed number %q", query)
 		}
 		if result := AnalyzeQuery(query); len(result.Errors) == 0 {
 			t.Errorf("analysis accepted malformed signed number %q", query)
+		}
+	}
+}
+
+func TestPositiveNumericWhitespaceAdjacency(t *testing.T) {
+	for _, query := range []string{`where(n=+42 /foo/)`, `where(n=+42 "foo")`, `where(n=+42 (foo))`} {
+		extracted, semantic := ExtractConditions(query), AnalyzeQuery(query)
+		if len(extracted.Errors) != 0 || len(semantic.Errors) != 0 || len(extracted.Conditions) != 2 || len(semantic.Conditions) != 2 {
+			t.Fatalf("whitespace adjacency %q: extract=%+v semantic=%+v", query, extracted, semantic)
+		}
+		if extracted.Conditions[0].RHS == nil || extracted.Conditions[0].RHS.Kind != OperandNumber || extracted.Conditions[0].RHS.Value != "+42" {
+			t.Fatalf("positive operand changed: %+v", extracted.Conditions[0])
 		}
 	}
 }

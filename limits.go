@@ -176,6 +176,26 @@ func preflight(query string, b *parseBudget, charge bool, listener *errorListene
 	limited := &budgetLexer{Lexer: lexer, budget: b, charge: charge}
 	stream := antlr.NewCommonTokenStream(limited, antlr.TokenDefaultChannel)
 	stream.Fill()
+	if listener != nil {
+		// Newly supported positive numbers must form complete operands. Without
+		// this boundary, implicit AND can silently reinterpret +42/foo/ as two
+		// unrelated predicates. Token offsets and input use Unicode code points.
+		for _, token := range stream.GetAllTokens() {
+			b.step()
+			if token.GetTokenType() != LEQLLexerNUMBER || token.GetText()[0] != '+' {
+				continue
+			}
+			next := token.GetStop() + 1
+			if next >= input.Size() {
+				continue
+			}
+			switch input.GetText(next, next) {
+			case " ", "\t", "\r", "\n", ",", ")", "]":
+			default:
+				listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter after positive numeric operand", nil)
+			}
+		}
+	}
 	stream.Seek(0)
 	b.check()
 	return stream
