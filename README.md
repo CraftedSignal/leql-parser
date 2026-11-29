@@ -31,6 +31,19 @@ Names also consume output items, leaving the remainder for extraction and
 semantic conversion. Rejection and cancellation return errors without partial
 conditions; these checks do not add a hard ANTLR preemption guarantee.
 
+## Compound string predicates
+
+Rapid7 defines `ALL(key1,key2)` as AND over compound keys. Positive scalar and
+list string operators accept this form, for example
+`where(ALL(user,owner) ICONTAINS "admin")` and
+`where(ALL(user,owner) CONTAINS-ANY ["admin","root"])`.
+Each field retains its typed operand and case flag. An explicit outer
+`NOT (ALL(...) ...)` negates the complete conjunction using Boolean rules;
+it is not equivalent to requiring every field's predicate to fail.
+Postfix `ALL(...) NOT ...` forms remain unsupported because their distribution
+is not established here. Existing comma-key OR and ALL-key IN behavior is
+unchanged. See Rapid7's [compound-key rule](https://docs.rapid7.com/insightidr/components-for-building-a-query/#compound-keys).
+
 ## Typed comparison operands
 
 Predicate comparisons also accept `!>`, `!>=`, `!<` and `!<=`. They retain

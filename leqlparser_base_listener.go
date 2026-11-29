@@ -254,6 +254,21 @@ func (s *BaseLEQLParserListener) EnterAllFieldsSetCondition(ctx *AllFieldsSetCon
 // ExitAllFieldsSetCondition is called when production allFieldsSetCondition is exited.
 func (s *BaseLEQLParserListener) ExitAllFieldsSetCondition(ctx *AllFieldsSetConditionContext) {}
 
+// EnterAllFieldsStringCondition is called when production allFieldsStringCondition is entered.
+func (s *BaseLEQLParserListener) EnterAllFieldsStringCondition(ctx *AllFieldsStringConditionContext) {
+}
+
+// ExitAllFieldsStringCondition is called when production allFieldsStringCondition is exited.
+func (s *BaseLEQLParserListener) ExitAllFieldsStringCondition(ctx *AllFieldsStringConditionContext) {}
+
+// EnterAllFieldsListStringCondition is called when production allFieldsListStringCondition is entered.
+func (s *BaseLEQLParserListener) EnterAllFieldsListStringCondition(ctx *AllFieldsListStringConditionContext) {
+}
+
+// ExitAllFieldsListStringCondition is called when production allFieldsListStringCondition is exited.
+func (s *BaseLEQLParserListener) ExitAllFieldsListStringCondition(ctx *AllFieldsListStringConditionContext) {
+}
+
 // EnterAllFieldsNocaseCondition is called when production allFieldsNocaseCondition is entered.
 func (s *BaseLEQLParserListener) EnterAllFieldsNocaseCondition(ctx *AllFieldsNocaseConditionContext) {
 }

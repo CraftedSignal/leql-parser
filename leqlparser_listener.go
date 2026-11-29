@@ -115,6 +115,12 @@ type LEQLParserListener interface {
 	// EnterAllFieldsSetCondition is called when entering the allFieldsSetCondition production.
 	EnterAllFieldsSetCondition(c *AllFieldsSetConditionContext)
 
+	// EnterAllFieldsStringCondition is called when entering the allFieldsStringCondition production.
+	EnterAllFieldsStringCondition(c *AllFieldsStringConditionContext)
+
+	// EnterAllFieldsListStringCondition is called when entering the allFieldsListStringCondition production.
+	EnterAllFieldsListStringCondition(c *AllFieldsListStringConditionContext)
+
 	// EnterAllFieldsNocaseCondition is called when entering the allFieldsNocaseCondition production.
 	EnterAllFieldsNocaseCondition(c *AllFieldsNocaseConditionContext)
 
@@ -327,6 +333,12 @@ type LEQLParserListener interface {
 
 	// ExitAllFieldsSetCondition is called when exiting the allFieldsSetCondition production.
 	ExitAllFieldsSetCondition(c *AllFieldsSetConditionContext)
+
+	// ExitAllFieldsStringCondition is called when exiting the allFieldsStringCondition production.
+	ExitAllFieldsStringCondition(c *AllFieldsStringConditionContext)
+
+	// ExitAllFieldsListStringCondition is called when exiting the allFieldsListStringCondition production.
+	ExitAllFieldsListStringCondition(c *AllFieldsListStringConditionContext)
 
 	// ExitAllFieldsNocaseCondition is called when exiting the allFieldsNocaseCondition production.
 	ExitAllFieldsNocaseCondition(c *AllFieldsNocaseConditionContext)
