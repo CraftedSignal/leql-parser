@@ -187,6 +187,14 @@ func (v *BaseLEQLParserVisitor) VisitSingleQuotedKeyword(ctx *SingleQuotedKeywor
 	return v.VisitChildren(ctx)
 }
 
+func (v *BaseLEQLParserVisitor) VisitTripleDoubleQuotedKeyword(ctx *TripleDoubleQuotedKeywordContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
+func (v *BaseLEQLParserVisitor) VisitTripleSingleQuotedKeyword(ctx *TripleSingleQuotedKeywordContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
 func (v *BaseLEQLParserVisitor) VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{} {
 	return v.VisitChildren(ctx)
 }

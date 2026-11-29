@@ -795,6 +795,10 @@ func (e *conditionExtractor) visitKeywordExpr(ctx *KeywordExprContext) {
 			e.visitQuotedKeyword(kw)
 		case *SingleQuotedKeywordContext:
 			e.visitSingleQuotedKeyword(kw)
+		case *TripleDoubleQuotedKeywordContext:
+			e.addCondition("", "keyword", stripTripleQuotes(kw.TRIPLE_DOUBLE_STRING().GetText()))
+		case *TripleSingleQuotedKeywordContext:
+			e.addCondition("", "keyword", stripTripleQuotes(kw.TRIPLE_SINGLE_STRING().GetText()))
 		case *EscapedKeywordContext:
 			e.addCondition("", "keyword", decodeEscapedBareValue(kw.GetText(), e.budget))
 		}
