@@ -26,7 +26,8 @@ const (
 )
 
 // Operand preserves a predicate's RHS syntax. Numbers retain their exact text;
-// strings use the parser's existing quote stripping without extra unescaping.
+// quoted strings retain the existing quote stripping; bare escaped strings
+// decode escaped punctuation and backslashes.
 // Only list roots have Items, in source order. Nil Condition.RHS means unknown.
 type Operand struct {
 	Kind       OperandKind    `json:"kind"`
@@ -45,7 +46,7 @@ func directFieldOperand(value IValueContext) bool {
 
 func scalarOperand(value IValueContext, budget *parseBudget) Operand {
 	budget.step()
-	operand := Operand{Kind: OperandString, Value: extractValue(value)}
+	operand := Operand{Kind: OperandString, Value: extractValue(value, budget)}
 	if literal, ok := value.(*ValueContext); ok {
 		switch {
 		case literal.NUMBER() != nil:

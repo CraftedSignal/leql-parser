@@ -177,12 +177,25 @@ func preflight(query string, b *parseBudget, charge bool, listener *errorListene
 	stream := antlr.NewCommonTokenStream(limited, antlr.TokenDefaultChannel)
 	stream.Fill()
 	if listener != nil {
-		// Newly supported positive numbers must form complete operands. Without
-		// this boundary, implicit AND can silently reinterpret +42/foo/ as two
+		// Newly supported literals must form complete operands. Without these
+		// boundaries, implicit AND can silently split one malformed value into
 		// unrelated predicates. Token offsets and input use Unicode code points.
 		for _, token := range stream.GetAllTokens() {
 			b.step()
-			if token.GetTokenType() != LEQLLexerNUMBER || token.GetText()[0] != '+' {
+			kind := ""
+			switch {
+			case token.GetTokenType() == LEQLLexerESCAPED_BARE_VALUE:
+				kind = "escaped bare operand"
+				if start := token.GetStart(); start > 0 {
+					switch input.GetText(start-1, start-1) {
+					case " ", "\t", "\r", "\n", "(", "[", ",", "=", "<", ">", "!", "~":
+					default:
+						listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter before "+kind, nil)
+					}
+				}
+			case token.GetTokenType() == LEQLLexerNUMBER && token.GetText()[0] == '+':
+				kind = "positive numeric operand"
+			default:
 				continue
 			}
 			next := token.GetStop() + 1
@@ -192,7 +205,7 @@ func preflight(query string, b *parseBudget, charge bool, listener *errorListene
 			switch input.GetText(next, next) {
 			case " ", "\t", "\r", "\n", ",", ")", "]":
 			default:
-				listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter after positive numeric operand", nil)
+				listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter after "+kind, nil)
 			}
 		}
 	}

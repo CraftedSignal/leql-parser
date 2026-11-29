@@ -175,6 +175,10 @@ func (v *BaseLEQLParserVisitor) VisitSingleQuotedKeyword(ctx *SingleQuotedKeywor
 	return v.VisitChildren(ctx)
 }
 
+func (v *BaseLEQLParserVisitor) VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
 func (v *BaseLEQLParserVisitor) VisitRegexPattern(ctx *RegexPatternContext) interface{} {
 	return v.VisitChildren(ctx)
 }

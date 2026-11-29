@@ -79,6 +79,7 @@ condition
 keywordSearch
     : DOUBLE_STRING                                     # quotedKeyword
     | SINGLE_STRING                                     # singleQuotedKeyword
+    | ESCAPED_BARE_VALUE                                # escapedKeyword
     ;
 
 // Regex search: /pattern/ or /pattern/flags
@@ -149,7 +150,8 @@ listStringOp
 
 // Values
 value
-    : DOUBLE_STRING
+    : ESCAPED_BARE_VALUE
+    | DOUBLE_STRING
     | SINGLE_STRING
     | TRIPLE_SINGLE_STRING
     | TRIPLE_DOUBLE_STRING
