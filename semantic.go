@@ -13,6 +13,9 @@ type SemanticQuery struct {
 	ComputedFields map[string]string   `json:"computed_fields,omitempty"`
 	Having         *HavingPredicate    `json:"having,omitempty"`
 	Timeslice      *Timeslice          `json:"timeslice,omitempty"`
+	Projections    []Projection        `json:"projections,omitempty"`
+	Sort           []SortSpecification `json:"sort,omitempty"`
+	LimitValues    []string            `json:"limit_values,omitempty"`
 	Commands       []string            `json:"commands,omitempty"`
 	Joins          []SemanticJoin      `json:"joins,omitempty"`
 	Errors         []string            `json:"errors,omitempty"`
@@ -82,6 +85,9 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 		ComputedFields: cloneSemanticStringMap(result.ComputedFields, budget),
 		Having:         cloneHavingPredicate(result.Having, budget),
 		Timeslice:      cloneTimeslice(result.Timeslice, budget),
+		Projections:    cloneProjections(result.Projections, budget),
+		Sort:           cloneSortSpecifications(result.Sort, budget),
+		LimitValues:    cloneSemanticStrings(result.LimitValues, budget),
 		Commands:       cloneSemanticStrings(result.Commands, budget),
 		Joins:          semanticJoinsFromParseJoins(result.Joins, budget),
 		Errors:         cloneSemanticStrings(result.Errors, budget),
