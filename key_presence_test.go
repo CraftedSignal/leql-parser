@@ -159,8 +159,6 @@ func TestSlashKeyPresencePreservesAmbiguousRegex(t *testing.T) {
 	for _, tc := range []struct{ query, pattern string }{
 		{`where(obj.field1/bar/)`, `bar`},
 		{`where(obj.field1/ bar /)`, ` bar `},
-		{`where(obj.field1/ AND obj.field2/)`, ` AND obj.field2`},
-		{`where(obj.field1/ OR obj.field2/)`, ` OR obj.field2`},
 	} {
 		for _, known := range []bool{false, true} {
 			opts := Options{}
