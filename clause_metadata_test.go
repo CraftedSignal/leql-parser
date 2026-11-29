@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/antlr4-go/antlr/v4"
 )
 
 func clausePublicResults(query string) map[string]any {
@@ -196,6 +199,105 @@ func TestClauseMetadataSemanticBudget(t *testing.T) {
 		analyzed := analyzeQueryContext(context.Background(), query, limits)
 		if len(analyzed.Errors) == 0 || len(analyzed.Projections)+len(analyzed.Sort)+len(analyzed.LimitValues) != 0 {
 			t.Fatalf("semantic conversion did not share output budget: %s %+v", query, analyzed)
+		}
+	}
+}
+
+func TestClauseMetadataLexicalRecovery(t *testing.T) {
+	for _, tc := range []struct{ query, missing string }{
+		{`select("中😀" as host@ ) where(result=FAILED) sort(desc#key) limit(5)`, "projections"},
+		{`select(hostname@ as host) where(result=FAILED) sort(desc#key) limit(5)`, "projections"},
+		{`select(hostname as host@ ) where(result=FAILED) sort(desc#key) limit(5)`, "projections"},
+		{`select(hostname) where(result=FAILED) sort(asc@ #key) limit(5)`, "sort"},
+		{`select(hostname) where(result=FAILED) sort(desc#key) limit(5@ ,20)`, "limit_values"},
+		{`select(hostname) where(result=FAILED) sort(desc#key) limit(@ 5)`, "limit_values"},
+	} {
+		for name, result := range clausePublicResults(tc.query) {
+			data, err := json.Marshal(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]json.RawMessage
+			if err = json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			if string(got["errors"]) != `["token recognition error at: '@ '"]` {
+				t.Errorf("%s: original lexer diagnostic changed: %s", name, data)
+			}
+			if got["errors"] == nil || got[tc.missing] != nil {
+				t.Errorf("%s: damaged clause published: %s", name, data)
+			}
+			for _, key := range []string{"conditions", "projections", "sort", "limit_values"} {
+				if key != tc.missing && got[key] == nil {
+					t.Errorf("%s: valid %s lost: %s", name, key, data)
+				}
+			}
+		}
+	}
+	for _, query := range []string{`select("host@ name" as host) where(result=FAILED) sort(desc#key) limit(5)`, "select( hostname as host )\nwhere(result=FAILED) sort( desc #key ) limit( 5 , 20 )"} {
+		for name, result := range clausePublicResults(query) {
+			data, _ := json.Marshal(result)
+			var got map[string]json.RawMessage
+			_ = json.Unmarshal(data, &got)
+			if got["errors"] != nil || got["projections"] == nil || got["sort"] == nil || got["limit_values"] == nil {
+				t.Errorf("%s: valid authored content rejected: %s", name, data)
+			}
+		}
+	}
+}
+
+func TestClauseMetadataLexicalErrorBudget(t *testing.T) {
+	query := "select(hostname" + strings.Repeat("@ ", 33) + ") where(result=FAILED) sort(desc#key) limit(5)"
+	for name, result := range clausePublicResults(query) {
+		data, _ := json.Marshal(result)
+		var got map[string]json.RawMessage
+		_ = json.Unmarshal(data, &got)
+		if !strings.Contains(string(got["errors"]), "syntax error count") {
+			t.Errorf("%s: missing resource error: %s", name, data)
+		}
+		for _, key := range []string{"projections", "sort", "limit_values"} {
+			if got[key] != nil {
+				t.Errorf("%s: error overflow published %s: %s", name, key, data)
+			}
+		}
+	}
+	limits := defaultParseLimits()
+	limits.maxWork = 1
+	r := extractConditionsContext(context.Background(), `select(a@ as b) sort(asc) limit(5)`, limits)
+	if len(r.Errors) == 0 || len(r.Projections)+len(r.Sort)+len(r.LimitValues) != 0 {
+		t.Fatalf("work bound published metadata: %+v", r)
+	}
+}
+
+func TestClauseMetadataLexicalSpanBudget(t *testing.T) {
+	limits := defaultParseLimits()
+	limits.maxWork = 1
+	budget, cancel := newParseBudget(context.Background(), limits)
+	defer cancel()
+	e := &conditionExtractor{budget: budget, lexicalDamage: []sourceSpan{{start: 100, end: 101}, {start: 102, end: 103}}}
+	lexer := NewLEQLLexer(antlr.NewInputStream("limit(5)"))
+	stream := antlr.NewCommonTokenStream(lexer, antlr.TokenDefaultChannel)
+	ctx := NewLEQLParser(stream).LimitClause()
+	defer func() {
+		if _, ok := recover().(budgetAbort); !ok {
+			t.Fatal("lexical overlap scan did not charge work")
+		}
+	}()
+	e.hasLexicalDamage(ctx)
+}
+
+func TestClauseMetadataLexicalDamageOutsideClauses(t *testing.T) {
+	for name, result := range clausePublicResults(`select("中😀@" as host) where(result@ =FAILED) sort(desc#key) limit(5)`) {
+		data, _ := json.Marshal(result)
+		var got map[string]json.RawMessage
+		_ = json.Unmarshal(data, &got)
+		if got["errors"] == nil {
+			t.Errorf("%s: diagnostic lost: %s", name, data)
+		}
+		for _, key := range []string{"projections", "sort", "limit_values"} {
+			if got[key] == nil {
+				t.Errorf("%s: unrelated %s suppressed: %s", name, key, data)
+			}
 		}
 	}
 }

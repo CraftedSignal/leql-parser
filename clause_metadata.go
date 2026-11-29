@@ -27,7 +27,7 @@ type SortSpecification struct {
 //go:noinline
 func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 	e.commands = append(e.commands, "select")
-	if ctx == nil || ctx.SelectFieldList() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) {
+	if ctx == nil || ctx.SelectFieldList() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
 		return
 	}
 	var projections []Projection
@@ -60,7 +60,7 @@ func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitSortClause(ctx *SortClauseContext) {
 	e.commands = append(e.commands, "sort")
-	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) {
+	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
 		return
 	}
 	var specifications []SortSpecification
@@ -93,7 +93,7 @@ func (e *conditionExtractor) visitSortClause(ctx *SortClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitLimitClause(ctx *LimitClauseContext) {
 	e.commands = append(e.commands, "limit")
-	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) {
+	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
 		return
 	}
 	var values []string
@@ -129,4 +129,23 @@ func cloneSortSpecifications(values []SortSpecification, budget *parseBudget) []
 // Missing delimiters can produce an empty context without an ErrorNode.
 func authoredClauseDelimiters(open, close antlr.TerminalNode) bool {
 	return open != nil && close != nil && open.GetSymbol().GetTokenIndex() >= 0 && close.GetSymbol().GetTokenIndex() >= 0
+}
+
+// sourceSpan uses the same half-open Unicode code-point offsets as ANTLR input.
+type sourceSpan struct{ start, end int }
+
+func (e *conditionExtractor) hasLexicalDamage(ctx antlr.ParserRuleContext) bool {
+	if ctx.GetStart() == nil || ctx.GetStop() == nil {
+		return true
+	}
+	start, stop := ctx.GetStart().GetStart(), ctx.GetStop().GetStop()
+	// The listener caps diagnostics at 32. This bounded scan charges every span
+	// and never rescans authored text, including quoted or Unicode content.
+	for _, damage := range e.lexicalDamage {
+		e.budget.step()
+		if damage.start <= stop && damage.end > start {
+			return true
+		}
+	}
+	return false
 }

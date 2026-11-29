@@ -108,8 +108,9 @@ type JoinInfo struct {
 
 // conditionExtractor walks the parse tree using the visitor pattern to extract conditions.
 type conditionExtractor struct {
-	budget      *parseBudget
-	knownFields map[string]struct{}
+	budget        *parseBudget
+	knownFields   map[string]struct{}
+	lexicalDamage []sourceSpan
 	*BaseLEQLParserVisitor
 	conditions       []Condition
 	expression       *ConditionExpression
@@ -131,6 +132,7 @@ type conditionExtractor struct {
 type errorListener struct {
 	*antlr.DefaultErrorListener
 	errors []string
+	damage []sourceSpan
 	budget *parseBudget
 }
 
@@ -144,6 +146,15 @@ func (l *errorListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol
 		if len(msg) > 1024 {
 			msg = msg[:1024]
 		}
+	}
+	// Actual lexer failures discard input without producing parser ErrorNodes.
+	// Manual token-boundary diagnostics use the generated lexer instead.
+	if lexer, ok := recognizer.(*antlr.BaseLexer); ok {
+		end := lexer.GetCharIndex() + 1
+		if size := lexer.GetInputStream().Size(); end > size {
+			end = size
+		}
+		l.damage = append(l.damage, sourceSpan{start: lexer.TokenStartCharIndex, end: end})
 	}
 	l.errors = append(l.errors, msg)
 }
@@ -202,6 +213,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 	extractor := &conditionExtractor{
 		budget:           budget,
 		knownFields:      knownFields,
+		lexicalDamage:    lexerErrors.damage,
 		conditions:       make([]Condition, 0),
 		groupByFields:    make([]string, 0),
 		computedFields:   make(map[string]string),

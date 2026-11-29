@@ -157,7 +157,10 @@ defaults, repeat missing dimensions, clamp limits, or infer target behavior.
 These fields describe accepted syntax; they do not certify that every accepted
 combination is supported by Rapid7. Existing conditions and command lists are
 retained. Absent clauses omit their metadata, and recovered malformed clauses
-(including a SELECT alias without `AS`) do not publish partial arguments.
+(including discarded lexer text or a SELECT alias without `AS`) do not publish
+partial arguments. Lexer damage is attributed using source positions, preserving
+metadata from neighboring valid clauses and the original diagnostics. Exceeding
+the existing syntax-error budget returns a failure without partial metadata.
 Analysis owns independent copies of all three slices.
 
 Rapid7 documents [SELECT order, aliases, and multidimensional limits](https://docs.rapid7.com/insightidr/components-for-building-a-query/)
