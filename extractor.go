@@ -3,6 +3,7 @@ package leql
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1064,6 +1065,12 @@ func (e *conditionExtractor) validateRegexLiteralUses(tree antlr.Tree) {
 		}
 		return
 	}
+	if ip, ok := tree.(*IpValueContext); ok {
+		if text, static := staticIPCIDR(ip, e.budget); static && !validIPCIDR(text) {
+			e.budget.reserveOutput(1)
+			e.errors = append(e.errors, "invalid IP CIDR: "+text)
+		}
+	}
 	if literal, ok := tree.(*ValueContext); ok && literal.REGEX() != nil {
 		supported := false
 		switch parent := literal.GetParent().(type) {
@@ -1101,6 +1108,51 @@ func (e *conditionExtractor) validateRegexLiteralUses(tree antlr.Tree) {
 	for _, child := range tree.GetChildren() {
 		e.validateRegexLiteralUses(child)
 	}
+}
+
+// Validate only static decimal CIDR literals, leaving variables, escaped values,
+// and other potentially dynamic IP() arguments to consumers.
+func staticIPCIDR(ip *IpValueContext, budget *parseBudget) (string, bool) {
+	if token := ip.IP_CIDR(); token != nil {
+		return token.GetText(), true
+	}
+	value, ok := ip.Value().(*ValueContext)
+	if !ok || (value.SINGLE_STRING() == nil && value.DOUBLE_STRING() == nil && value.TRIPLE_SINGLE_STRING() == nil && value.TRIPLE_DOUBLE_STRING() == nil) {
+		return "", false
+	}
+	text := extractValue(value, budget)
+	if !strings.Contains(text, "/") || !strings.Contains(text, ".") {
+		return "", false
+	}
+	for i := range text {
+		if i%1024 == 0 {
+			budget.step()
+		}
+		if c := text[i]; (c < '0' || c > '9') && c != '.' && c != '/' {
+			return "", false
+		}
+	}
+	return text, true
+}
+
+// Rapid7 documents four IPv4 octets and masks from /1 through /32.
+func validIPCIDR(text string) bool {
+	address, mask, ok := strings.Cut(text, "/")
+	if !ok || strings.Contains(mask, "/") {
+		return false
+	}
+	for i := 0; i < 4; i++ {
+		part, rest, hasDot := strings.Cut(address, ".")
+		if hasDot != (i < 3) {
+			return false
+		}
+		if _, err := strconv.ParseUint(part, 10, 8); err != nil {
+			return false
+		}
+		address = rest
+	}
+	bits, err := strconv.ParseUint(mask, 10, 8)
+	return err == nil && bits >= 1 && bits <= 32
 }
 
 // --- Field and value extraction helpers ---

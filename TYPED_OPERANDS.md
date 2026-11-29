@@ -79,6 +79,10 @@ separate mutable operands. Deduplication includes lexical kind, reference role,
 wrapper, ordered items, flags, and nil-versus-known metadata.
 
 Parser metadata alone does not implement downstream translation or evaluation.
+Static decimal IPv4 CIDRs inside `IP(...)`, including quoted literals, are
+checked for four octets in 0–255 and a prefix in 1–32. Invalid literals add
+an `invalid IP CIDR` diagnostic while preserving best-effort output. Symbolic
+and other non-decimal operands are not validated by this check.
 Consumers that currently read only Value/Alternatives must adopt RHS explicitly:
 preserve numeric spelling until a supported target conversion, keep quoted
 numbers as strings, translate `field` references with correct `==`/`!==`
