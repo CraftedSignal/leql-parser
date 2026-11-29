@@ -31,6 +31,26 @@ Names also consume output items, leaving the remainder for extraction and
 semantic conversion. Rejection and cancellation return errors without partial
 conditions; these checks do not add a hard ANTLR preemption guarantee.
 
+## Explicit key presence
+
+Rapid7 documents `obj.field1/` as a nested-key presence check. Unambiguous
+forms now produce `Field: "obj.field1"`, `Operator: "exists"`, with no RHS,
+without requiring KnownFields options. NOT, grouping and loose-WHERE scope
+are preserved. Existing unquoted dotted paths, numeric array segments and
+wildcard segments retain their authored spelling. Quoted or escaped field
+paths with a trailing slash are not added by this support.
+
+There is a compatibility ambiguity with the existing adjacent-regex shorthand:
+`obj.field1/ AND obj.field2/` was already a keyword followed by a regex (or a
+fielded regex with KnownFields). If another unescaped slash can close a regex,
+that interpretation is preserved. This means multiple slash-presence checks,
+or presence before a regex/slash-containing later operand, are not reliably
+composable with this spelling. Use KnownFields with explicit AND-separated
+bare field names for multiple presence checks; put regex filters before an
+unambiguous slash-presence check. Ordinary compositions such as
+`where(obj.field1/ AND status=ok)` and `where(NOT obj.field1/)` are supported.
+See Rapid7's [key expressions](https://docs.rapid7.com/insightidr/components-for-building-a-query/#key-expressions).
+
 ## Compound string predicates
 
 Rapid7 defines `ALL(key1,key2)` as AND over compound keys. Positive scalar and

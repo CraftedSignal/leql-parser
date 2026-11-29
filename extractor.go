@@ -974,6 +974,10 @@ func (e *conditionExtractor) visitAllFieldsNocaseCondition(ctx *AllFieldsNocaseC
 }
 
 func (e *conditionExtractor) visitFieldExistsCondition(ctx *FieldExistsConditionContext) {
+	if explicit := ctx.KEY_EXISTS(); explicit != nil {
+		e.addCondition(strings.TrimSuffix(explicit.GetText(), "/"), "exists", "")
+		return
+	}
 	if ctx.IDENTIFIER() == nil {
 		return
 	}
