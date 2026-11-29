@@ -142,6 +142,12 @@ type LEQLParserVisitor interface {
 	// Visit a parse tree produced by LEQLParser#singleQuotedKeyword.
 	VisitSingleQuotedKeyword(ctx *SingleQuotedKeywordContext) interface{}
 
+	// Visit a parse tree produced by LEQLParser#tripleDoubleQuotedKeyword.
+	VisitTripleDoubleQuotedKeyword(ctx *TripleDoubleQuotedKeywordContext) interface{}
+
+	// Visit a parse tree produced by LEQLParser#tripleSingleQuotedKeyword.
+	VisitTripleSingleQuotedKeyword(ctx *TripleSingleQuotedKeywordContext) interface{}
+
 	// Visit a parse tree produced by LEQLParser#escapedKeyword.
 	VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{}
 

@@ -66,6 +66,17 @@ Postfix `ALL(...) NOT ...` forms remain unsupported because their distribution
 is not established here. Existing comma-key OR and ALL-key IN behavior is
 unchanged. See Rapid7's [compound-key rule](https://docs.rapid7.com/insightidr/components-for-building-a-query/#compound-keys).
 
+## Triple-quoted keyword searches
+
+Rapid7 documents triple-single and triple-double quotes for keyword searches
+that need to contain both quote styles. For example,
+`where("""don’t stop “the thing” /y""")` and
+`where('''don’t stop “the thing” /y''')` each produce one keyword condition.
+Text inside the delimiters is preserved as authored, including Unicode,
+backslashes and Boolean-looking words such as `AND` or `OR`; those words do not
+split the keyword search. See the Rapid7
+[release note](https://docs.rapid7.com/release-notes/insightidr/20210908/).
+
 ## Typed comparison operands
 
 Predicate comparisons also accept `!>`, `!>=`, `!<` and `!<=`. They retain

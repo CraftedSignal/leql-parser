@@ -46,3 +46,13 @@ func (l *LEQLLexer) keyPresenceBoundary() bool {
 	// scanning the rest of the input would silently swallow Boolean logic.
 	return boundary
 }
+
+func (l *LEQLLexer) tripleDoubleCloseAhead() bool {
+	input := l.GetInputStream()
+	return input.LA(1) == '"' && input.LA(2) == '"' && input.LA(3) == '"'
+}
+
+func (l *LEQLLexer) tripleSingleCloseAhead() bool {
+	input := l.GetInputStream()
+	return input.LA(1) == '\'' && input.LA(2) == '\'' && input.LA(3) == '\''
+}

@@ -312,6 +312,22 @@ func (s *BaseLEQLParserListener) EnterSingleQuotedKeyword(ctx *SingleQuotedKeywo
 // ExitSingleQuotedKeyword is called when production singleQuotedKeyword is exited.
 func (s *BaseLEQLParserListener) ExitSingleQuotedKeyword(ctx *SingleQuotedKeywordContext) {}
 
+// EnterTripleDoubleQuotedKeyword is called when production tripleDoubleQuotedKeyword is entered.
+func (s *BaseLEQLParserListener) EnterTripleDoubleQuotedKeyword(ctx *TripleDoubleQuotedKeywordContext) {
+}
+
+// ExitTripleDoubleQuotedKeyword is called when production tripleDoubleQuotedKeyword is exited.
+func (s *BaseLEQLParserListener) ExitTripleDoubleQuotedKeyword(ctx *TripleDoubleQuotedKeywordContext) {
+}
+
+// EnterTripleSingleQuotedKeyword is called when production tripleSingleQuotedKeyword is entered.
+func (s *BaseLEQLParserListener) EnterTripleSingleQuotedKeyword(ctx *TripleSingleQuotedKeywordContext) {
+}
+
+// ExitTripleSingleQuotedKeyword is called when production tripleSingleQuotedKeyword is exited.
+func (s *BaseLEQLParserListener) ExitTripleSingleQuotedKeyword(ctx *TripleSingleQuotedKeywordContext) {
+}
+
 // EnterEscapedKeyword is called when production escapedKeyword is entered.
 func (s *BaseLEQLParserListener) EnterEscapedKeyword(ctx *EscapedKeywordContext) {}
 

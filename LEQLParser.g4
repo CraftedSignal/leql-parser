@@ -82,6 +82,8 @@ condition
 keywordSearch
     : DOUBLE_STRING                                     # quotedKeyword
     | SINGLE_STRING                                     # singleQuotedKeyword
+    | TRIPLE_DOUBLE_STRING                             # tripleDoubleQuotedKeyword
+    | TRIPLE_SINGLE_STRING                             # tripleSingleQuotedKeyword
     | ESCAPED_BARE_VALUE                                # escapedKeyword
     ;
 

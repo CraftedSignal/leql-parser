@@ -132,3 +132,12 @@ fragment BARE_ESCAPE : '\\' ~[a-zA-Z0-9\r\n] ;
 // Explicit key presence is one token so its trailing slash cannot start a
 // regex spanning a later Boolean sibling. Appended to retain prior token IDs.
 KEY_EXISTS : IDENTIFIER '/' {p.keyPresenceBoundary()}? ;
+
+// Keep an unterminated triple-quoted literal together so its first two quote
+// characters cannot be recovered as an empty ordinary keyword string.
+UNTERMINATED_TRIPLE_DOUBLE_STRING
+    : '"""' ({!p.tripleDoubleCloseAhead()}? .)* EOF
+    ;
+UNTERMINATED_TRIPLE_SINGLE_STRING
+    : '\'\'\'' ({!p.tripleSingleCloseAhead()}? .)* EOF
+    ;
