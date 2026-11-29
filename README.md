@@ -125,6 +125,12 @@ their authored precision and exponent spelling. These strings describe parsed
 syntax; accepting a grammar-supported form does not validate vendor runtime
 constraints or execute the calculation.
 
+`Having` separately describes a post-aggregation group predicate: its normalized
+function name, optional field, comparison operator, and typed right-hand operand.
+It is not included in `Conditions` or `Expression`, which describe input-event
+filters. As with calculations, this records parsed syntax and does not establish
+that every accepted combination can be executed by a particular server.
+
 ### Groupby field limit
 
 Rapid7 documents up to five fields in a LEQL `groupby()` query. More than five

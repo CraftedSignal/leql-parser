@@ -50,6 +50,15 @@ type ConditionExpression struct {
 	Children       []*ConditionExpression `json:"children,omitempty"`
 }
 
+// HavingPredicate describes a post-aggregation group filter. It is separate
+// from Conditions, which describe predicates evaluated against input events.
+type HavingPredicate struct {
+	Function string   `json:"function"`
+	Field    string   `json:"field,omitempty"`
+	Operator string   `json:"operator"`
+	RHS      *Operand `json:"rhs,omitempty"`
+}
+
 // ParseResult contains all conditions extracted from the query
 type ParseResult struct {
 	// Loose preserves the trailing WHERE modifier; FROM conditions remain strict.
@@ -58,6 +67,7 @@ type ParseResult struct {
 	Expression     *ConditionExpression `json:"expression,omitempty"`
 	GroupByFields  []string             `json:"group_by_fields,omitempty"` // Fields from groupby clause
 	ComputedFields map[string]string    `json:"computed_fields,omitempty"` // Map of computed field name -> source field
+	Having         *HavingPredicate     `json:"having,omitempty"`          // Post-aggregation predicate
 	Commands       []string             `json:"commands,omitempty"`        // List of commands used in the query (where, groupby, calculate, etc.)
 	Joins          []JoinInfo           `json:"joins,omitempty"`           // Extracted join info (LEQL has no joins; kept for API parity)
 	Errors         []string             `json:"errors,omitempty"`
@@ -95,6 +105,7 @@ type conditionExtractor struct {
 	expression       *ConditionExpression
 	groupByFields    []string
 	computedFields   map[string]string
+	having           *HavingPredicate
 	commands         []string
 	errors           []string
 	currentLogicalOp string
@@ -201,6 +212,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		Expression:     extractor.expression,
 		GroupByFields:  extractor.groupByFields,
 		ComputedFields: extractor.computedFields,
+		Having:         extractor.having,
 		Commands:       extractor.commands,
 		Joins:          nil,
 		Errors:         allErrors,
@@ -497,8 +509,59 @@ func (e *conditionExtractor) visitTimesliceClause(_ *TimesliceClauseContext) {
 // visitHavingClause handles the having(...) clause.
 //
 //go:noinline
-func (e *conditionExtractor) visitHavingClause(_ *HavingClauseContext) {
+func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 	e.commands = append(e.commands, "having")
+	if ctx == nil || ctx.HavingCondition() == nil {
+		return
+	}
+	condition := ctx.HavingCondition()
+	if e.hasHavingRecovery(condition) {
+		return
+	}
+	if condition.ComparisonOp() == nil || condition.Value() == nil {
+		return
+	}
+	operator := condition.ComparisonOp().GetText()
+	switch operator {
+	case "=", "!=", "==", "!==", ">", ">=", "<", "<=":
+	default:
+		return // ANTLR may recover a missing operator as an empty context.
+	}
+	if condition.Value().GetText() == "" {
+		return // A quoted empty string has source text; a missing value does not.
+	}
+	function, field := "", ""
+	if withField := condition.CalcFunctionWithField(); withField != nil {
+		if withField.FieldName() == nil {
+			return
+		}
+		function = leqlCalcFunctionWithFieldName(withField)
+		field = stripQuotes(withField.FieldName().GetText())
+	} else if simple := condition.CalcFunction(); simple != nil {
+		function = strings.ToLower(simple.GetText())
+	}
+	if function == "" {
+		return
+	}
+	e.budget.reserveOutput(2)
+	rhs := scalarOperand(condition.Value(), e.budget)
+	e.having = &HavingPredicate{Function: function, Field: field, Operator: operator, RHS: &rhs}
+}
+
+// Recovery nodes can otherwise be mistaken for authored field or value text.
+// Inspect only this clause so unrelated syntax errors do not hide a valid HAVING.
+func (e *conditionExtractor) hasHavingRecovery(tree antlr.Tree) bool {
+	stack := []antlr.Tree{tree}
+	for len(stack) > 0 {
+		e.budget.step()
+		node := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if _, ok := node.(antlr.ErrorNode); ok {
+			return true
+		}
+		stack = append(stack, node.GetChildren()...)
+	}
+	return false
 }
 
 // --- Boolean expression visitors ---
