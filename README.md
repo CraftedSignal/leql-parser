@@ -124,3 +124,12 @@ percentile without a field is `percentile(N)`. Percentile numeric arguments keep
 their authored precision and exponent spelling. These strings describe parsed
 syntax; accepting a grammar-supported form does not validate vendor runtime
 constraints or execute the calculation.
+
+### Groupby field limit
+
+Rapid7 documents up to five fields in a LEQL `groupby()` query. More than five
+authored field arguments produce one diagnostic in `Errors`; all parsed fields,
+event predicates, and calculation metadata remain available as best-effort
+output. Quoted commas are part of a field name, not extra arguments. This
+validation does not predict whether the vendor server rejects or ignores an
+unsupported query.
