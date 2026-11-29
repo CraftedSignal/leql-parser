@@ -147,6 +147,10 @@ func (v *BaseLEQLParserVisitor) VisitAllFieldsComparisonCondition(ctx *AllFields
 	return v.VisitChildren(ctx)
 }
 
+func (v *BaseLEQLParserVisitor) VisitAllFieldsIpCondition(ctx *AllFieldsIpConditionContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
 func (v *BaseLEQLParserVisitor) VisitAllFieldsSetCondition(ctx *AllFieldsSetConditionContext) interface{} {
 	return v.VisitChildren(ctx)
 }
