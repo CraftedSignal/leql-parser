@@ -59,6 +59,12 @@ type HavingPredicate struct {
 	RHS      *Operand `json:"rhs,omitempty"`
 }
 
+// Timeslice describes the authored count or duration of a timeslice clause.
+type Timeslice struct {
+	Kind  string `json:"kind"` // "count" or "duration"
+	Value string `json:"value"`
+}
+
 // ParseResult contains all conditions extracted from the query
 type ParseResult struct {
 	// Loose preserves the trailing WHERE modifier; FROM conditions remain strict.
@@ -68,8 +74,9 @@ type ParseResult struct {
 	GroupByFields  []string             `json:"group_by_fields,omitempty"` // Fields from groupby clause
 	ComputedFields map[string]string    `json:"computed_fields,omitempty"` // Map of computed field name -> source field
 	Having         *HavingPredicate     `json:"having,omitempty"`          // Post-aggregation predicate
-	Commands       []string             `json:"commands,omitempty"`        // List of commands used in the query (where, groupby, calculate, etc.)
-	Joins          []JoinInfo           `json:"joins,omitempty"`           // Extracted join info (LEQL has no joins; kept for API parity)
+	Timeslice      *Timeslice           `json:"timeslice,omitempty"`
+	Commands       []string             `json:"commands,omitempty"` // List of commands used in the query (where, groupby, calculate, etc.)
+	Joins          []JoinInfo           `json:"joins,omitempty"`    // Extracted join info (LEQL has no joins; kept for API parity)
 	Errors         []string             `json:"errors,omitempty"`
 }
 
@@ -106,6 +113,7 @@ type conditionExtractor struct {
 	groupByFields    []string
 	computedFields   map[string]string
 	having           *HavingPredicate
+	timeslice        *Timeslice
 	commands         []string
 	errors           []string
 	currentLogicalOp string
@@ -213,6 +221,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		GroupByFields:  extractor.groupByFields,
 		ComputedFields: extractor.computedFields,
 		Having:         extractor.having,
+		Timeslice:      extractor.timeslice,
 		Commands:       extractor.commands,
 		Joins:          nil,
 		Errors:         allErrors,
@@ -502,8 +511,27 @@ func (e *conditionExtractor) visitLimitClause(_ *LimitClauseContext) {
 // visitTimesliceClause handles the timeslice(...) clause.
 //
 //go:noinline
-func (e *conditionExtractor) visitTimesliceClause(_ *TimesliceClauseContext) {
+func (e *conditionExtractor) visitTimesliceClause(ctx *TimesliceClauseContext) {
 	e.commands = append(e.commands, "timeslice")
+	if ctx == nil {
+		return
+	}
+	if e.hasRecoveryNode(ctx) {
+		return
+	}
+	token, kind := ctx.NUMBER(), "count"
+	if token == nil {
+		token, kind = ctx.TIME_UNIT(), "duration"
+	}
+	if token == nil || token.GetSymbol().GetTokenIndex() < 0 {
+		return
+	}
+	value := token.GetText()
+	e.budget.reserveOutput(1)
+	e.timeslice = &Timeslice{Kind: kind, Value: value}
+	if kind == "count" && !validTimesliceCount(value, e.budget) {
+		e.errors = append(e.errors, "timeslice count must be a whole number between 1 and 200")
+	}
 }
 
 // visitHavingClause handles the having(...) clause.
@@ -515,7 +543,7 @@ func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 		return
 	}
 	condition := ctx.HavingCondition()
-	if e.hasHavingRecovery(condition) {
+	if e.hasRecoveryNode(condition) {
 		return
 	}
 	if condition.ComparisonOp() == nil || condition.Value() == nil {
@@ -549,8 +577,8 @@ func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 }
 
 // Recovery nodes can otherwise be mistaken for authored field or value text.
-// Inspect only this clause so unrelated syntax errors do not hide a valid HAVING.
-func (e *conditionExtractor) hasHavingRecovery(tree antlr.Tree) bool {
+// Inspect only the relevant clause so unrelated syntax errors do not hide it.
+func (e *conditionExtractor) hasRecoveryNode(tree antlr.Tree) bool {
 	stack := []antlr.Tree{tree}
 	for len(stack) > 0 {
 		e.budget.step()

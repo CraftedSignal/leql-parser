@@ -12,6 +12,7 @@ type SemanticQuery struct {
 	GroupByFields  []string            `json:"group_by_fields,omitempty"`
 	ComputedFields map[string]string   `json:"computed_fields,omitempty"`
 	Having         *HavingPredicate    `json:"having,omitempty"`
+	Timeslice      *Timeslice          `json:"timeslice,omitempty"`
 	Commands       []string            `json:"commands,omitempty"`
 	Joins          []SemanticJoin      `json:"joins,omitempty"`
 	Errors         []string            `json:"errors,omitempty"`
@@ -80,6 +81,7 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 		GroupByFields:  cloneSemanticStrings(result.GroupByFields, budget),
 		ComputedFields: cloneSemanticStringMap(result.ComputedFields, budget),
 		Having:         cloneHavingPredicate(result.Having, budget),
+		Timeslice:      cloneTimeslice(result.Timeslice, budget),
 		Commands:       cloneSemanticStrings(result.Commands, budget),
 		Joins:          semanticJoinsFromParseJoins(result.Joins, budget),
 		Errors:         cloneSemanticStrings(result.Errors, budget),
@@ -89,6 +91,15 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 		semantic.Expression = semanticExpressionFromConditions(semantic.Conditions, budget)
 	}
 	return semantic
+}
+
+func cloneTimeslice(value *Timeslice, budget *parseBudget) *Timeslice {
+	if value == nil {
+		return nil
+	}
+	budget.reserveOutput(1)
+	clone := *value
+	return &clone
 }
 
 func cloneHavingPredicate(predicate *HavingPredicate, budget *parseBudget) *HavingPredicate {
