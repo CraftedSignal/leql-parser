@@ -291,6 +291,12 @@ func (s *BaseLEQLParserListener) EnterSingleQuotedKeyword(ctx *SingleQuotedKeywo
 // ExitSingleQuotedKeyword is called when production singleQuotedKeyword is exited.
 func (s *BaseLEQLParserListener) ExitSingleQuotedKeyword(ctx *SingleQuotedKeywordContext) {}
 
+// EnterEscapedKeyword is called when production escapedKeyword is entered.
+func (s *BaseLEQLParserListener) EnterEscapedKeyword(ctx *EscapedKeywordContext) {}
+
+// ExitEscapedKeyword is called when production escapedKeyword is exited.
+func (s *BaseLEQLParserListener) ExitEscapedKeyword(ctx *EscapedKeywordContext) {}
+
 // EnterRegexPattern is called when production regexPattern is entered.
 func (s *BaseLEQLParserListener) EnterRegexPattern(ctx *RegexPatternContext) {}
 

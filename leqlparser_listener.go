@@ -133,6 +133,9 @@ type LEQLParserListener interface {
 	// EnterSingleQuotedKeyword is called when entering the singleQuotedKeyword production.
 	EnterSingleQuotedKeyword(c *SingleQuotedKeywordContext)
 
+	// EnterEscapedKeyword is called when entering the escapedKeyword production.
+	EnterEscapedKeyword(c *EscapedKeywordContext)
+
 	// EnterRegexPattern is called when entering the regexPattern production.
 	EnterRegexPattern(c *RegexPatternContext)
 
@@ -342,6 +345,9 @@ type LEQLParserListener interface {
 
 	// ExitSingleQuotedKeyword is called when exiting the singleQuotedKeyword production.
 	ExitSingleQuotedKeyword(c *SingleQuotedKeywordContext)
+
+	// ExitEscapedKeyword is called when exiting the escapedKeyword production.
+	ExitEscapedKeyword(c *EscapedKeywordContext)
 
 	// ExitRegexPattern is called when exiting the regexPattern production.
 	ExitRegexPattern(c *RegexPatternContext)

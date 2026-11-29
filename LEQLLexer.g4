@@ -121,3 +121,10 @@ fragment LETTER : [a-zA-Z] ;
 
 // Whitespace
 WS          : [ \t\r\n]+ -> skip ;
+
+// At least one escaped special character is required, so ordinary field paths,
+// function colons, CIDR and regex tokens keep their existing lexical meaning.
+// A drive colon may precede an escaped backslash: C:\\Windows.
+ESCAPED_BARE_VALUE : BARE_VALUE_CHAR* BARE_ESCAPE (BARE_VALUE_CHAR | BARE_ESCAPE)* ;
+fragment BARE_VALUE_CHAR : [a-zA-Z0-9_:.$#@%\-\u0080-\u{10FFFF}] ;
+fragment BARE_ESCAPE : '\\' ~[a-zA-Z0-9\r\n] ;

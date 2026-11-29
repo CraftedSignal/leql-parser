@@ -685,6 +685,8 @@ func (e *conditionExtractor) visitKeywordExpr(ctx *KeywordExprContext) {
 			e.visitQuotedKeyword(kw)
 		case *SingleQuotedKeywordContext:
 			e.visitSingleQuotedKeyword(kw)
+		case *EscapedKeywordContext:
+			e.addCondition("", "keyword", decodeEscapedBareValue(kw.GetText(), e.budget))
 		}
 	}
 }
@@ -1197,7 +1199,7 @@ func extractListStringOp(ctx IListStringOpContext) string {
 }
 
 // extractValue returns the string value from a value context, stripping quotes as needed.
-func extractValue(ctx IValueContext) string {
+func extractValue(ctx IValueContext, budgets ...*parseBudget) string {
 	if ctx == nil {
 		return ""
 	}
@@ -1206,6 +1208,13 @@ func extractValue(ctx IValueContext) string {
 		return ctx.GetText()
 	}
 
+	if valCtx.ESCAPED_BARE_VALUE() != nil {
+		var budget *parseBudget
+		if len(budgets) > 0 {
+			budget = budgets[0]
+		}
+		return decodeEscapedBareValue(valCtx.ESCAPED_BARE_VALUE().GetText(), budget)
+	}
 	if valCtx.DOUBLE_STRING() != nil {
 		return stripQuotes(valCtx.DOUBLE_STRING().GetText())
 	}
@@ -1497,4 +1506,21 @@ func GetEventTypeFromConditions(result *ParseResult) string {
 	}
 
 	return ""
+}
+
+// Escaped bare values use a backslash to quote punctuation, including a literal
+// backslash. Reserve the complete scan before allocating the decoded buffer.
+func decodeEscapedBareValue(text string, budget *parseBudget) string {
+	for range len(text) {
+		budget.step()
+	}
+	var decoded strings.Builder
+	decoded.Grow(len(text))
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\\' && i+1 < len(text) {
+			i++
+		}
+		decoded.WriteByte(text[i])
+	}
+	return decoded.String()
 }

@@ -133,6 +133,9 @@ type LEQLParserVisitor interface {
 	// Visit a parse tree produced by LEQLParser#singleQuotedKeyword.
 	VisitSingleQuotedKeyword(ctx *SingleQuotedKeywordContext) interface{}
 
+	// Visit a parse tree produced by LEQLParser#escapedKeyword.
+	VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{}
+
 	// Visit a parse tree produced by LEQLParser#regexPattern.
 	VisitRegexPattern(ctx *RegexPatternContext) interface{}
 

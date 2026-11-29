@@ -55,6 +55,21 @@ types, coercion, missing/null behavior or query execution. Rapid7's separate
 describes ordering using numeric examples; this narrow bare-key role follows the
 explicit key examples in Tips rather than expanding quoted or numeric key roles.
 
+## Escaped bare strings
+
+Rapid7's documented `where(path=C:\\Windows)` form is accepted alongside
+`where(path="C:\Windows")`. Bare strings decode a backslash before punctuation,
+whitespace or another backslash. Escaped delimiters remain part of the value,
+including inside lists and wrappers. Their typed RHS is `OperandString`, not a
+field reference, number, regex or CIDR. The generated lexer token retains the
+authored escaped text; extracted values contain the decoded string, following
+the existing string-operand API.
+
+An undoubled `C:\Windows` is not a bare-string escape. Use a doubled backslash or a quoted value. Quoted strings keep their
+existing quote-stripping behavior. See Rapid7's
+[Special characters](https://docs.rapid7.com/insightidr/components-for-building-a-query/#special-characters)
+examples.
+
 ## Query corpus
 
 Collected Rapid7 documentation and community queries, Sigma-derived LEQL
