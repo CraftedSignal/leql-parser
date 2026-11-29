@@ -174,3 +174,18 @@ from a duration such as `30m`. Rapid7 documents unitless counts from 1 through
 exact text. Validation uses exact decimal values, including exponent notation: whole-valued
 forms such as `1.0`, `1.5e1`, and `150e-1` are retained, while `1.5` is rejected.
 Duration syntax is preserved without inventing a count bound or rounding policy.
+
+`GetEventTypeFromConditions` conservatively infers a known Windows/Sysmon type
+from the complete `ParseResult.Expression`: an AND may require a positive
+literal EventID/EventCode constraint, while every OR arm must require the same
+single ID. Negated, loose, regex, field-reference and unresolved operands do not
+establish a type. Conflicting IDs, parse errors, incomplete/malformed trees, or
+bounded inference limits return an empty string; this helper is not a runtime
+query evaluator and does not resolve coercions or prove contradictions. Typed
+RHS and list/OR alternatives are inspected rather than selecting a flattened
+`Value`. Legacy results without an expression are supported only for a single
+unambiguous condition. Caller-built trees must reference every condition once;
+shared nodes, cycles, depth above 64, more than 4096 structural/operand items, or
+more than 128 KiB of inspected condition metadata fail closed.
+
+This follows Rapid7's documented [Boolean precedence and IN-as-OR semantics](https://docs.rapid7.com/insightidr/components-for-building-a-query/).

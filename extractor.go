@@ -1656,53 +1656,13 @@ func HasComplexWhereConditions(result *ParseResult) bool {
 	return false
 }
 
-// GetEventTypeFromConditions detects Windows Event types based on EventID/EventCode conditions.
-// Returns event type strings like "windows_4688", "sysmon_1", etc.
-// Only positive =, IN and IIN matches select an event; a query that matches
-// several event IDs has no single event type and returns "".
+// GetEventTypeFromConditions returns a known event type only when the complete
+// Boolean expression requires one positive literal EventID/EventCode match.
+// Unknown predicates cannot establish a type; every OR arm must require the
+// same type. Errors, ambiguous legacy flat results and malformed or over-budget
+// trees fail closed. This is a conservative inference, not a query evaluator.
 func GetEventTypeFromConditions(result *ParseResult) string {
-	if result == nil {
-		return ""
-	}
-	var eventID string
-
-	for _, cond := range result.Conditions {
-		fieldLower := strings.ToLower(cond.Field)
-
-		// Check for EventID or EventCode
-		if fieldLower != "eventid" && fieldLower != "eventcode" {
-			continue
-		}
-		if cond.Negated || (cond.Operator != "=" && cond.Operator != "in" && cond.Operator != "iin") {
-			continue
-		}
-		if eventID != "" && cond.Value != eventID {
-			return ""
-		}
-		eventID = cond.Value
-	}
-
-	if eventID == "" {
-		return ""
-	}
-
-	// Map event IDs to event types
-	switch eventID {
-	case "4688":
-		return "windows_4688"
-	case "4624":
-		return "windows_4624"
-	case "4625":
-		return "windows_4625"
-	case "4720":
-		return "windows_4720"
-	case "1":
-		return "sysmon_1"
-	case "3":
-		return "sysmon_3"
-	}
-
-	return ""
+	return eventTypeProof(result)
 }
 
 // Escaped bare values use a backslash to quote punctuation, including a literal
