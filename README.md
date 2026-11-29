@@ -114,3 +114,13 @@ examples, and focused regression tests exercise comparisons, Boolean
 precedence, negation, regex and IP operands, typed values, known-field
 shorthand, aggregation, and malformed-input boundaries. Generated template
 rows are not counted as real-world corpus coverage.
+
+### Calculation metadata
+
+`ComputedFields["calculate"]` retains the normalized calculation expression.
+Aliases normalize to `avg(field)`, `distinct_count(field)`, `stddev(field)`, and
+`percentile(field,N)`. Count and bytes retain their optional field arguments;
+percentile without a field is `percentile(N)`. Percentile numeric arguments keep
+their authored precision and exponent spelling. These strings describe parsed
+syntax; accepting a grammar-supported form does not validate vendor runtime
+constraints or execute the calculation.

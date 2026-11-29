@@ -411,8 +411,21 @@ func leqlCalculateExpression(ctx *CalculateClauseContext) string {
 		}
 		return function + "(" + stripQuotes(withField.FieldName().GetText()) + ")"
 	}
-	if fn := expr.CalcFunction(); fn != nil && fn.COUNT() != nil {
-		return "count()"
+	if fn := expr.CalcFunction(); fn != nil {
+		if fn.COUNT() != nil {
+			return "count()"
+		}
+		if fn.BYTES() != nil {
+			return "bytes()"
+		}
+	}
+	if percentile := expr.PercentileFunction(); percentile != nil && percentile.NUMBER() != nil {
+		// Keep the authored decimal/exponent rather than rounding through a float.
+		argument := percentile.NUMBER().GetText()
+		if field := percentile.FieldName(); field != nil {
+			return "percentile(" + stripQuotes(field.GetText()) + "," + argument + ")"
+		}
+		return "percentile(" + argument + ")"
 	}
 	return ""
 }
@@ -431,6 +444,10 @@ func leqlCalcFunctionWithFieldName(ctx ICalcFunctionWithFieldContext) string {
 		return "max"
 	case ctx.COUNT() != nil:
 		return "count"
+	case ctx.BYTES() != nil:
+		return "bytes"
+	case ctx.STANDARDDEVIATION() != nil || ctx.SD() != nil:
+		return "stddev"
 	default:
 		return ""
 	}
