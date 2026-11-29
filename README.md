@@ -60,7 +60,9 @@ explicit key examples in Tips rather than expanding quoted or numeric key roles.
 Rapid7's documented `where(path=C:\\Windows)` form is accepted alongside
 `where(path="C:\Windows")`. Bare strings decode a backslash before punctuation,
 whitespace or another backslash. Escaped delimiters remain part of the value,
-including inside lists and wrappers. Their typed RHS is `OperandString`, not a
+including inside lists and wrappers. Separate neighboring expressions with
+unescaped whitespace; glued regexes, quotes or groups are reported as errors.
+Their typed RHS is `OperandString`, not a
 field reference, number, regex or CIDR. The generated lexer token retains the
 authored escaped text; extracted values contain the decoded string, following
 the existing string-operand API.

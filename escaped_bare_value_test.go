@@ -138,3 +138,47 @@ func TestEscapedBareOperandKindsStayLiteral(t *testing.T) {
 		}
 	}
 }
+
+func TestEscapedBareValuesRequireCompleteBoundaries(t *testing.T) {
+	for _, query := range []string{
+		`where(path=hello\ world/foo/)`,
+		`where(path=hello\ world"tail")`,
+		`where(path=hello\ world(other=1))`,
+		`where(path=hello\ world/*tail*/)`,
+		`where(path=hello\ /foo/)`,
+		`where(path="head"hello\ world)`,
+		`where(path=/head/hello\ world)`,
+		`where(label="é😀" AND path=hello\ world/foo/)`,
+	} {
+		t.Run(query, func(t *testing.T) {
+			ctx := context.Background()
+			errors := [][]string{
+				ExtractConditions(query).Errors, ExtractConditionsContext(ctx, query).Errors,
+				ExtractConditionsWithOptions(query, Options{}).Errors, ExtractConditionsContextWithOptions(ctx, query, Options{}).Errors,
+				AnalyzeQuery(query).Errors, AnalyzeQueryContext(ctx, query).Errors,
+				AnalyzeQueryWithOptions(query, Options{}).Errors, AnalyzeQueryContextWithOptions(ctx, query, Options{}).Errors,
+			}
+			for api, errs := range errors {
+				if len(errs) == 0 {
+					t.Errorf("API %d silently split escaped value: %q", api, query)
+				}
+			}
+		})
+	}
+	for _, query := range []string{
+		`where(path=hello\ world /foo/)`,
+		`where(path=hello\ world "tail")`,
+		`where(path=hello\ world (other=1))`,
+		`where(path=hello\ world /*tail*/)`,
+		`where(label="é😀" AND path=hello\ world /foo/)`,
+	} {
+		parsed, semantic := ExtractConditions(query), AnalyzeQuery(query)
+		wantCount := 2
+		if strings.Contains(query, "label=") {
+			wantCount = 3
+		}
+		if len(parsed.Errors)+len(semantic.Errors) != 0 || len(parsed.Conditions) != wantCount || !reflect.DeepEqual(parsed.Conditions, semantic.Conditions) {
+			t.Fatalf("separated expressions changed: %q %+v / %+v", query, parsed, semantic)
+		}
+	}
+}
