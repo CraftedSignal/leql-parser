@@ -124,3 +124,17 @@ func TestEscapedBareTokenPreservesAuthoredText(t *testing.T) {
 		t.Fatalf("escaped token lost source/provenance: %v", token)
 	}
 }
+
+func TestEscapedBareOperandKindsStayLiteral(t *testing.T) {
+	for _, tc := range []struct{ source, value string }{
+		{`\+42`, `+42`},
+		{`\/foo\/`, `/foo/`},
+		{`192.168.0.0\/24`, `192.168.0.0/24`},
+		{`\$\{name\}`, `${name}`},
+	} {
+		got := ExtractConditions("where(value=" + tc.source + ")")
+		if len(got.Errors) != 0 || len(got.Conditions) != 1 || got.Conditions[0].RHS == nil || got.Conditions[0].RHS.Kind != OperandString || got.Conditions[0].RHS.Value != tc.value {
+			t.Fatalf("escaped source acquired executable syntax: %q %+v", tc.source, got)
+		}
+	}
+}
