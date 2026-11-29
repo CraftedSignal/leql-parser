@@ -115,6 +115,12 @@ type LEQLParserVisitor interface {
 	// Visit a parse tree produced by LEQLParser#allFieldsSetCondition.
 	VisitAllFieldsSetCondition(ctx *AllFieldsSetConditionContext) interface{}
 
+	// Visit a parse tree produced by LEQLParser#allFieldsStringCondition.
+	VisitAllFieldsStringCondition(ctx *AllFieldsStringConditionContext) interface{}
+
+	// Visit a parse tree produced by LEQLParser#allFieldsListStringCondition.
+	VisitAllFieldsListStringCondition(ctx *AllFieldsListStringConditionContext) interface{}
+
 	// Visit a parse tree produced by LEQLParser#allFieldsNocaseCondition.
 	VisitAllFieldsNocaseCondition(ctx *AllFieldsNocaseConditionContext) interface{}
 

@@ -296,6 +296,10 @@ func (e *conditionExtractor) visit(tree antlr.ParseTree) {
 		e.visitAllFieldsComparisonCondition(ctx)
 	case *AllFieldsSetConditionContext:
 		e.visitAllFieldsSetCondition(ctx)
+	case *AllFieldsStringConditionContext:
+		e.visitAllFieldsStringCondition(ctx)
+	case *AllFieldsListStringConditionContext:
+		e.visitAllFieldsListStringCondition(ctx)
 	case *AllFieldsNocaseConditionContext:
 		e.visitAllFieldsNocaseCondition(ctx)
 	case *FieldExistsConditionContext:
@@ -923,6 +927,23 @@ func (e *conditionExtractor) visitAllFieldsSetCondition(ctx *AllFieldsSetConditi
 		return
 	}
 	operator := cidrSetOperator(extractSetOp(ctx.SetOp()), ctx.ValueList())
+	rhs := listOperand(ctx.ValueList(), e.budget)
+	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
+}
+
+func (e *conditionExtractor) visitAllFieldsStringCondition(ctx *AllFieldsStringConditionContext) {
+	if ctx.AllFieldList() == nil || ctx.StringOp() == nil || ctx.Value() == nil {
+		return
+	}
+	operator := extractStringOp(ctx.StringOp())
+	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, valueOperand(ctx.Value(), operator, e.budget), e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
+}
+
+func (e *conditionExtractor) visitAllFieldsListStringCondition(ctx *AllFieldsListStringConditionContext) {
+	if ctx.AllFieldList() == nil || ctx.ListStringOp() == nil || ctx.ValueList() == nil {
+		return
+	}
+	operator := extractListStringOp(ctx.ListStringOp())
 	rhs := listOperand(ctx.ValueList(), e.budget)
 	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
 }

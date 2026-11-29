@@ -69,6 +69,8 @@ condition
     | fieldList setOp valueList                          # ipSetCondition
     | allFieldList (comparisonOp | bangOrderingOp) value                   # allFieldsComparisonCondition
     | allFieldList setOp valueList                      # allFieldsSetCondition
+    | allFieldList stringOp value                        # allFieldsStringCondition
+    | allFieldList listStringOp valueList                # allFieldsListStringCondition
     | allFieldList (comparisonOp | bangOrderingOp) nocaseValue              # allFieldsNocaseCondition
     | IDENTIFIER                                        # fieldExistsCondition
     | NUMBER                                            # numberKeywordCondition
