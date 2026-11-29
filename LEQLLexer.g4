@@ -102,7 +102,7 @@ DOUBLE_STRING         : '"' ( ~["\\\r\n] | '\\' . )* '"' ;
 SINGLE_STRING         : '\'' ( ~['\\\r\n] | '\\' . )* '\'' ;
 
 // Numbers (integer, float, scientific notation)
-NUMBER      : '-'? DIGIT+ ('.' DIGIT+)? ([eE] [+-]? DIGIT+)? ;
+NUMBER      : [+-]? DIGIT+ ('.' DIGIT+)? ([eE] [+-]? DIGIT+)? ;
 fragment DIGIT : [0-9] ;
 
 // Time units for timeslice (e.g., 30m, 1h, 7d)
