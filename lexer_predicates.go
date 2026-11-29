@@ -3,8 +3,8 @@ package leql
 import "github.com/antlr4-go/antlr/v4"
 
 // A slash after a key can also begin a legacy adjacent regex (key/pattern/).
-// Recognize explicit presence only at a predicate boundary, keeping ordinary
-// regex bodies such as key/pattern/ and key/ pattern / unchanged. Whitespace
+// Recognize explicit presence at a predicate boundary, keeping ordinary regex
+// bodies such as key/pattern/ and key/ pattern / unchanged. Whitespace
 // lookahead uses the input stream, so public extraction shares its work budget.
 func (l *LEQLLexer) keyPresenceBoundary() bool {
 	input := l.GetInputStream()
@@ -41,28 +41,8 @@ func (l *LEQLLexer) keyPresenceBoundary() bool {
 			}
 		}
 	}
-	if !boundary {
-		return false
-	}
-	// If another unescaped slash can close a legacy regex, retain that lexical
-	// interpretation even when the intervening text looks like Boolean syntax.
-	// This deliberately leaves some composed presence forms unsupported.
-	escaped := false
-	for j := 1; ; j++ {
-		c := input.LA(j)
-		if c == antlr.TokenEOF {
-			return true
-		}
-		if escaped {
-			escaped = false
-			continue
-		}
-		if c == '\\' {
-			escaped = true
-			continue
-		}
-		if c == '/' {
-			return false
-		}
-	}
+	// Explicit key presence takes precedence at expression boundaries. A
+	// following slash may belong to a later predicate, regex, IP or clause;
+	// scanning the rest of the input would silently swallow Boolean logic.
+	return boundary
 }

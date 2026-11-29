@@ -40,15 +40,15 @@ are preserved. Existing unquoted dotted paths, numeric array segments and
 wildcard segments retain their authored spelling. Quoted or escaped field
 paths with a trailing slash are not added by this support.
 
-There is a compatibility ambiguity with the existing adjacent-regex shorthand:
-`obj.field1/ AND obj.field2/` was already a keyword followed by a regex (or a
-fielded regex with KnownFields). If another unescaped slash can close a regex,
-that interpretation is preserved. This means multiple slash-presence checks,
-or presence before a regex/slash-containing later operand, are not reliably
-composable with this spelling. Use KnownFields with explicit AND-separated
-bare field names for multiple presence checks; put regex filters before an
-unambiguous slash-presence check. Ordinary compositions such as
-`where(obj.field1/ AND status=ok)` and `where(NOT obj.field1/)` are supported.
+A slash immediately after a key at a Boolean or grouping boundary takes
+precedence as key presence. For example, `where(obj.field1/ AND obj.field2/)`
+checks both keys, and a following regex, quoted slash, or IP subnet does not
+change the first condition. This corrects earlier releases that interpreted
+some such queries as an adjacent regex. To request the previous ambiguous regex
+meaning explicitly, write a separated keyword and regex, such as
+`where("obj.field1" AND / AND obj.field2/)`, or use an explicit field comparison,
+`where(obj.field1 =~ / AND obj.field2/)`. Unambiguous adjacent regex shorthand
+such as `obj.field1/pattern/` retains its existing interpretation.
 See Rapid7's [key expressions](https://docs.rapid7.com/insightidr/components-for-building-a-query/#key-expressions).
 
 ## Compound string predicates
