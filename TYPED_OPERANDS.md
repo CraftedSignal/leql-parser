@@ -3,9 +3,10 @@
 Field predicates returned by `ExtractConditions`, `AnalyzeQuery`, and their
 context variants include `Condition.RHS *Operand`. Existing `Value`,
 `Alternatives`, operator, negation, and Loose metadata remain available. Bare
-keyword, number, variable, and regex searches have no syntactic RHS and leave
-this pointer nil. Manually constructed legacy conditions may also leave it nil;
-nil means unknown operand metadata, not a string value.
+keyword, number, and regex searches have no syntactic RHS and leave this pointer
+nil. A bare variable keyphrase search carries a typed `variable` RHS. Manually
+constructed legacy conditions may also leave it nil; nil means unknown operand
+metadata, not a string value.
 
 `Operand.Kind` records source syntax and, for key comparisons, the reference
 role. It does not assert an event's runtime value type. The kinds are `string`,
@@ -24,6 +25,12 @@ role. It does not assert an event's runtime value type. The kinds are `string`,
 | `IP(10.0.0.0/8)` | `cidr`, `Wrapper: "ip"` |
 | `NOCASE(42)` | `number`, `Wrapper: "nocase"` |
 | `[42,"42",/x/i]` | `list`, ordered typed `Items` |
+
+A bare `${name}` search is represented as an unfielded `keyphrase` condition
+with `RHS.Kind == "variable"`; its legacy `Value` remains the authored
+placeholder. Rapid7 defines this as a keyphrase search, distinct from a
+whole-word keyword search. A quoted placeholder remains a literal keyword
+search. See [Rapid7's variable documentation](https://docs.rapid7.com/insightidr/use-variables-in-queries/).
 
 Numbers are never converted through floating point or normalized. There are no
 null or boolean operand kinds. Strings retain the existing quote stripping and

@@ -1,0 +1,21 @@
+# Condition representation updates
+
+This update aligns unfielded numeric searches with ordinary keyword searches
+and distinguishes variable keyphrases from whole-word keyword searches.
+
+| Query | Previous condition shape | Current condition shape |
+| --- | --- | --- |
+| `where(42)` | `Field: "_keyword"`, `Operator: "search"` | empty `Field`, `Operator: "keyword"`, `Value: "42"` |
+| `where(${name})` | `Field: "_variable"`, `Operator: "keyword"` | empty `Field`, `Operator: "keyphrase"`, `Value: "${name}"`, `RHS: {"kind":"variable","value":"${name}"}` |
+
+Numeric spelling, including a leading sign, is preserved in `Value`. Bare
+variable placeholders retain their authored text in `Value` and now also carry
+typed `OperandVariable` metadata in `RHS`. Consumers that branch on the former
+synthetic fields or `search` operator should update their handling.
+
+`keyphrase` is a distinct operator because Rapid7 defines a bare variable as a
+keyphrase search, which may match a phrase or part of one anywhere in the logs.
+It does not have the whole-word semantics of `keyword`. A quoted placeholder,
+such as `where("${name}")`, remains literal keyword text. Field comparisons
+using variables are unchanged. See Rapid7's
+[variable documentation](https://docs.rapid7.com/insightidr/use-variables-in-queries/).
