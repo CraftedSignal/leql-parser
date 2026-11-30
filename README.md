@@ -2,6 +2,7 @@
 
 The parser extracts conditions and boolean structure from LEQL queries. See
 [PARSING_LIMITS.md](PARSING_LIMITS.md) for cooperative limits and cancellation.
+For condition-shape changes, see [MIGRATION.md](MIGRATION.md).
 
 ## Scoped known-field parsing
 

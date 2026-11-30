@@ -1101,14 +1101,17 @@ func (e *conditionExtractor) visitNumberKeywordCondition(ctx *NumberKeywordCondi
 	if ctx.NUMBER() == nil {
 		return
 	}
-	e.addCondition("_keyword", "search", ctx.NUMBER().GetText())
+	e.addCondition("", "keyword", ctx.NUMBER().GetText())
 }
 
 func (e *conditionExtractor) visitVariableCondition(ctx *VariableConditionContext) {
 	if ctx.VARIABLE() == nil {
 		return
 	}
-	e.addCondition("_variable", "keyword", ctx.VARIABLE().GetText())
+	text := ctx.VARIABLE().GetText()
+	e.budget.reserveOutput(1)
+	rhs := &Operand{Kind: OperandVariable, Value: text}
+	e.addOperandConditions([]string{""}, "keyphrase", rhs, e.negated, "AND", false, "")
 }
 
 // addCondition appends a new condition using current extractor state.

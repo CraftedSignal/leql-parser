@@ -116,7 +116,7 @@ func TestTypedOperandLexicalKinds(t *testing.T) {
 			requireTypedConditions(t, "where(n="+tt.source+")", []Operand{{Kind: tt.kind, Value: tt.value}}, "0")
 		})
 	}
-	for _, query := range []string{`where(run)`, `where(42)`, `where(${name})`, `where(/x/i)`} {
+	for _, query := range []string{`where(run)`, `where(42)`, `where(/x/i)`} {
 		t.Run(query, func(t *testing.T) {
 			a, s := ExtractConditions(query), AnalyzeQuery(query)
 			if len(a.Errors) > 0 || len(s.Errors) > 0 || len(a.Conditions) != 1 || len(s.Conditions) != 1 || a.Conditions[0].RHS != nil || s.Conditions[0].RHS != nil {
@@ -124,6 +124,15 @@ func TestTypedOperandLexicalKinds(t *testing.T) {
 			}
 		})
 	}
+	checkVariable := func(conditions []Condition, errors []string) {
+		t.Helper()
+		if len(errors) > 0 || len(conditions) != 1 || conditions[0].Field != "" || conditions[0].Operator != "keyphrase" || conditions[0].Value != `${name}` || conditions[0].RHS == nil || conditions[0].RHS.Kind != OperandVariable || conditions[0].RHS.Value != `${name}` {
+			t.Fatalf("bare variable keyphrase lost typed RHS: conditions=%+v errors=%v", conditions, errors)
+		}
+	}
+	a, s := ExtractConditions(`where(${name})`), AnalyzeQuery(`where(${name})`)
+	checkVariable(a.Conditions, a.Errors)
+	checkVariable(s.Conditions, s.Errors)
 }
 
 func TestTypedValidKeyOperands(t *testing.T) {
