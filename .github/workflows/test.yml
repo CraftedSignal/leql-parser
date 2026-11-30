@@ -37,6 +37,9 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      - name: Build production packages
+        run: go build ./...
+
       - name: Run Tests
         run: go test -v -race -coverprofile=coverage.out ./...
 
