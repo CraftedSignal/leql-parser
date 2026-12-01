@@ -17,6 +17,7 @@ role. It does not assert an event's runtime value type. The kinds are `string`,
 | `42`, `-1e-03`, `9007199254740993` | `number`, exact lexical text in `Value` |
 | `"42"`, `'42'`, bare `null`, `true`, `false` | `string`, existing extracted text |
 | `10MB`, `2023-01-01`, `192.168.1.1`, `-job-admins` | `string`, the whole bare word |
+| `café`, `δοκιμή`, `用户` | unquoted Unicode-letter words keep the existing context-sensitive role; after ordinary `=`, a `string` RHS |
 | `b` or `"b"` after `==` / `!==` | `field`, field name `b` |
 | `/x/mi` | `regex`, pattern `x`, `RegexFlags: "mi"` |
 | `${name}` | `variable`, unchanged `${name}` |
@@ -67,6 +68,14 @@ The grammar has no postfix-NOT wrapper production or ALL-fields IP wrapper
 production, so those combinations continue to return syntax diagnostics.
 Cancellation, limit exhaustion, and unexpected panic return failure-only results
 without conditions or expressions.
+
+Unicode letters are admitted inside the existing identifier token, with
+combining marks allowed only as continuations. Consequently a bare Unicode
+word follows the same context rules as an ASCII identifier: it is a keyword
+search by itself, a string RHS after ordinary `=`, and a field reference after
+`==` or `!==`. Rapid7 does not enumerate its full bare-token repertoire, so
+this lexer support is intentionally limited to Unicode letters and marks;
+quote or escape other special characters.
 
 ## Compatibility and downstream adoption
 
