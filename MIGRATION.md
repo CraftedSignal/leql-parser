@@ -1,5 +1,17 @@
 # Condition representation updates
 
+## Logical operators after NOT
+
+`Condition.LogicalOp` now reports the effective connector between adjacent
+conditions in the flat projection, including De Morgan changes from an outer
+`NOT`. For example, `where(NOT (a CONTAINS "x" AND b CONTAINS "y"))` gives
+the second condition `LogicalOp: "OR"` and `Negated: true`. Previously that
+condition retained `LogicalOp: "AND"` even though `Expression` correctly
+represented an OR. The nested `Expression` remains authoritative because the
+flat condition list cannot preserve all grouping. Consumers that used
+`LogicalOp` to recover the authored connector inside a negated group should
+use `Expression` for boolean structure instead.
+
 This update aligns unfielded numeric searches with ordinary keyword searches
 and distinguishes variable keyphrases from whole-word keyword searches.
 

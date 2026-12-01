@@ -27,7 +27,7 @@ type Condition struct {
 	CaseInsensitive bool     `json:"case_insensitive,omitempty"`
 	RegexFlags      string   `json:"regex_flags,omitempty"` // Accepted regex flags, preserving spelling and order
 	PipeStage       int      `json:"pipe_stage"`
-	LogicalOp       string   `json:"logical_op"`             // "AND" or "OR" connecting to previous condition
+	LogicalOp       string   `json:"logical_op"`             // Flat connector to the previous condition; Expression preserves grouping
 	Alternatives    []string `json:"alternatives,omitempty"` // For OR conditions on same field
 	IsComputed      bool     `json:"is_computed,omitempty"`  // True if field was created by a computed expression
 	SourceField     string   `json:"source_field,omitempty"` // Original field before transformation (for computed fields)
@@ -228,6 +228,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 	// Combine errors
 	allErrors := append(lexerErrors.errors, parserErrors.errors...)
 	allErrors = append(allErrors, extractor.errors...)
+	extractor.synchronizeLogicalOps()
 
 	budget.outputSize(len(extractor.conditions))
 	budget.check()
@@ -717,6 +718,88 @@ func (e *conditionExtractor) conditionRangeExpression(start, end int) *Condition
 
 func conditionIndexExpression(index int) *ConditionExpression {
 	return &ConditionExpression{Operator: BooleanCondition, ConditionIndex: index}
+}
+
+// synchronizeLogicalOps makes the legacy flat condition projection agree with
+// the effective connective between adjacent leaves in Expression. Expression
+// remains the source of truth for nested grouping, which LogicalOp cannot
+// represent by itself.
+func (e *conditionExtractor) synchronizeLogicalOps() {
+	if e.expression == nil || len(e.conditions) == 0 {
+		return
+	}
+	type frame struct {
+		expression *ConditionExpression
+		incoming   string
+	}
+	// Charge work for the temporary connector projection and initial traversal
+	// frame before allocating them. This is temporary memory, not returned output;
+	// additional stack entries are charged before each append below.
+	for range e.conditions {
+		e.budget.step()
+	}
+	e.budget.step()
+	connectors := make([]string, len(e.conditions))
+	stack := []frame{{expression: e.expression, incoming: "AND"}}
+	valid := true
+	nextCondition := 0
+	for len(stack) > 0 {
+		e.budget.step()
+		current := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if current.expression == nil {
+			valid = false
+			continue
+		}
+		switch current.expression.Operator {
+		case BooleanCondition:
+			index := current.expression.ConditionIndex
+			if len(current.expression.Children) != 0 || index != nextCondition || index >= len(e.conditions) {
+				valid = false
+				continue
+			}
+			switch current.incoming {
+			case "AND", string(BooleanAnd):
+				connectors[index] = "AND"
+			case "OR", string(BooleanOr):
+				connectors[index] = "OR"
+			default:
+				valid = false
+				continue
+			}
+			nextCondition++
+		case BooleanAnd, BooleanOr:
+			children := current.expression.Children
+			if len(children) < 2 {
+				valid = false
+				continue
+			}
+			for index := len(children) - 1; index >= 0; index-- {
+				e.budget.step()
+				incoming := current.incoming
+				if index > 0 {
+					incoming = string(current.expression.Operator)
+				}
+				stack = append(stack, frame{expression: children[index], incoming: incoming})
+			}
+		default:
+			valid = false
+		}
+	}
+	if !valid {
+		return
+	}
+	if nextCondition != len(e.conditions) {
+		return
+	}
+	// Charge the complete mutation pass before changing any public condition.
+	// If work/cancellation limits abort, the existing projection remains intact.
+	for range e.conditions {
+		e.budget.step()
+	}
+	for index := range e.conditions {
+		e.conditions[index].LogicalOp = connectors[index]
+	}
 }
 
 func combineExpressions(operator BooleanOperator, left, right *ConditionExpression) *ConditionExpression {

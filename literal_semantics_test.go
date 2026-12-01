@@ -72,8 +72,8 @@ func TestLiteralSemanticsMultiFieldRegex(t *testing.T) {
 	}{
 		{`where(user,actor=/admin/i)`, "or(0,1)", "OR", false},
 		{`where(ALL(user,actor)=/admin/i)`, "and(0,1)", "AND", false},
-		{`where(NOT (user,actor=/admin/i))`, "and(0,1)", "OR", true},
-		{`where(NOT (ALL(user,actor)=/admin/i))`, "or(0,1)", "AND", true},
+		{`where(NOT (user,actor=/admin/i))`, "and(0,1)", "AND", true},
+		{`where(NOT (ALL(user,actor)=/admin/i))`, "or(0,1)", "OR", true},
 		{`where(user,actor NOT =/admin/i)`, "or(0,1)", "OR", true},
 	}
 	for _, tt := range tests {

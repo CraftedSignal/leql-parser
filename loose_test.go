@@ -108,7 +108,7 @@ func TestLooseBooleanTopologyAndConditions(t *testing.T) {
 		}, `{"operator":"and","condition_index":0,"children":[{"operator":"condition","condition_index":0},{"operator":"condition","condition_index":1}]}`},
 		{`where(NOT (user=Admin OR actor=Root), loose)`, []Condition{
 			{Loose: true, Field: "user", Operator: "=", Value: "Admin", RHS: &Operand{Kind: OperandString, Value: "Admin"}, Negated: true, LogicalOp: "AND"},
-			{Loose: true, Field: "actor", Operator: "=", Value: "Root", RHS: &Operand{Kind: OperandString, Value: "Root"}, Negated: true, LogicalOp: "OR"},
+			{Loose: true, Field: "actor", Operator: "=", Value: "Root", RHS: &Operand{Kind: OperandString, Value: "Root"}, Negated: true, LogicalOp: "AND"},
 		}, `{"operator":"and","condition_index":0,"children":[{"operator":"condition","condition_index":0},{"operator":"condition","condition_index":1}]}`},
 	}
 	for _, tt := range tests {
