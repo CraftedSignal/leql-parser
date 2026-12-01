@@ -191,6 +191,22 @@ metadata from neighboring valid clauses and the original diagnostics. Exceeding
 the existing syntax-error budget returns a failure without partial metadata.
 Analysis owns independent copies of all three slices.
 
+SELECT validation is shared by extraction and analysis. `select()` must be the
+first clause and cannot accompany `groupby()` or `calculate()`. Unquoted
+wildcard path segments such as `a.*` and `a.*.b` are rejected. These violations
+produce `Errors` and omit projections, while independently valid clauses still
+extract normally. Repeated or reordered clauses and non-key expressions remain
+syntax errors. Callers must inspect `Errors` before treating a result as valid.
+
+Validation uses authored field tokens: quoted stars retain their authored literal
+metadata because their vendor wildcard meaning is unresolved.
+Rapid7 documents whole `*` path segments as wildcards; embedded stars such as
+`a.field*` retain the existing literal metadata because their wildcard meaning
+is not established by that documentation. The parser cannot determine whether a
+key references a parent array or object without event/schema information, nor
+whether the query runs in the updated query bar. Those documented runtime
+restrictions are not validated here.
+
 Rapid7 documents [SELECT order, aliases, and multidimensional limits](https://docs.rapid7.com/insightidr/components-for-building-a-query/)
 and [sorting directions and `#key`](https://docs.rapid7.com/insightidr/search-your-logs/).
 

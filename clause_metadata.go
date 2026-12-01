@@ -30,6 +30,9 @@ func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 	if ctx == nil || ctx.SelectFieldList() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
 		return
 	}
+	if !e.validateSelectStructure(ctx) {
+		return
+	}
 	var projections []Projection
 	for _, field := range ctx.SelectFieldList().AllSelectField() {
 		e.budget.step()
@@ -55,6 +58,40 @@ func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 		projections = append(projections, Projection{Field: stripQuotes(source), Source: source, Alias: alias})
 	}
 	e.projections = projections
+}
+
+// validateSelectStructure runs at the extraction boundary shared by all public
+// extraction and semantic APIs. Inspect authored syntax, not stripped field
+// names: preserve quoted stars because their vendor wildcard meaning is unresolved.
+func (e *conditionExtractor) validateSelectStructure(ctx *SelectClauseContext) bool {
+	valid := true
+	if query, ok := ctx.GetParent().(*QueryContext); ok {
+		if query.FromClause() != nil {
+			e.errors = append(e.errors, "select must be the first clause")
+			valid = false
+		}
+		if query.GroupbyClause() != nil {
+			e.errors = append(e.errors, "select cannot be used with groupby")
+			valid = false
+		}
+		if query.CalculateClause() != nil {
+			e.errors = append(e.errors, "select cannot be used with calculate")
+			valid = false
+		}
+	}
+	for _, field := range ctx.SelectFieldList().AllSelectField() {
+		e.budget.step()
+		name := field.FieldName()
+		if name == nil || name.IDENTIFIER() == nil {
+			continue
+		}
+		source := name.GetText()
+		if source == "*" || strings.HasPrefix(source, "*.") || strings.HasSuffix(source, ".*") || strings.Contains(source, ".*.") {
+			e.errors = append(e.errors, "select does not support wildcard keys: "+source)
+			return false
+		}
+	}
+	return valid
 }
 
 //go:noinline
