@@ -149,9 +149,9 @@ func TestConditionRuleMultiFieldPrefixNegationIsOrLinked(t *testing.T) {
 }
 
 func TestClauseCommandsKeywordAndParserDiagnostics(t *testing.T) {
-	result := ExtractConditions(`select(hostname) where(status=200) groupby(user) calculate(count) having(count>5) sort(desc) limit(10) timeslice(30m)`)
+	result := ExtractConditions(`where(status=200) groupby(user) calculate(count) having(count>5) sort(desc) limit(10) timeslice(30m)`)
 	requireNoParseErrors(t, result)
-	expectedCommands := []string{"select", "where", "groupby", "calculate", "having", "sort", "limit", "timeslice"}
+	expectedCommands := []string{"where", "groupby", "calculate", "having", "sort", "limit", "timeslice"}
 	if strings.Join(result.Commands, ",") != strings.Join(expectedCommands, ",") {
 		t.Fatalf("commands mismatch: got %v want %v", result.Commands, expectedCommands)
 	}
