@@ -119,6 +119,22 @@ existing quote-stripping behavior. See Rapid7's
 [Special characters](https://docs.rapid7.com/insightidr/components-for-building-a-query/#special-characters)
 examples.
 
+## Unicode bare words
+
+Unquoted operands containing Unicode letters now use the same token roles as
+their ASCII equivalents in keyword searches, field names, and comparison
+values. For example, `where(café AND status=crème)` preserves `AND` as the
+Boolean delimiter, treats `café` as a keyword search, and returns `crème` as a
+string RHS. Unicode combining marks may continue a word. ASCII punctuation
+outside the existing identifier characters is not accepted as part of an
+unescaped bare word; quote or escape values that need special characters.
+
+Rapid7 documents bare keyword boundaries but does not enumerate every Unicode
+letter or mark accepted by its service. The parser therefore admits Unicode
+letters and continuation marks as a conservative extension; this is not a
+claim of exhaustive service-token compatibility. See Rapid7's
+[query components](https://docs.rapid7.com/insightidr/components-for-building-a-query/).
+
 ## Query corpus
 
 Collected Rapid7 documentation and community queries, Sigma-derived LEQL

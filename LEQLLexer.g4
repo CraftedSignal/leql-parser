@@ -116,8 +116,10 @@ VARIABLE    : '${' (LETTER | DIGIT | '_')+ '}' ;
 // A leading digit or hyphen keeps bare values such as 10MB, 2023-01-01,
 // 192.168.1.1 and -job-admins whole; NUMBER, TIME_UNIT and IP_CIDR still win
 // when they match the same text.
-IDENTIFIER  : '-'* (LETTER | DIGIT | '_' | '#') (LETTER | DIGIT | '_' | '-')* ('.' (LETTER | DIGIT | '_' | '-' | '*')+)* ;
+IDENTIFIER  : '-'* (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '#') (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-')* ('.' (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-' | '*')+)* ;
 fragment LETTER : [a-zA-Z] ;
+fragment IDENTIFIER_LETTER : LETTER | [\p{L}] ;
+fragment UNICODE_MARK : [\p{M}] ;
 
 // Whitespace
 WS          : [ \t\r\n]+ -> skip ;

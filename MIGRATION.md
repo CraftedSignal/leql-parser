@@ -1,5 +1,15 @@
 # Condition representation updates
 
+## Unicode bare words
+
+Unquoted operands containing Unicode letters now tokenize like ASCII
+identifiers. Queries such as `where(café AND status=crème)` no longer require
+quotes around those words; Boolean delimiters and the existing contextual
+roles are unchanged. Combining marks are accepted only after a word has
+started. Other punctuation still requires quoting or escaping. This parser
+support is conservative because Rapid7 does not enumerate every bare-token
+character its service accepts.
+
 ## Logical operators after NOT
 
 `Condition.LogicalOp` now reports the effective connector between adjacent
