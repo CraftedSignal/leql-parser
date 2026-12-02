@@ -2,6 +2,19 @@
 
 The parser extracts conditions and boolean structure from LEQL queries. See
 [PARSING_LIMITS.md](PARSING_LIMITS.md) for cooperative limits and cancellation.
+
+## FROM source metadata
+
+`ParseResult.From` and `SemanticQuery.From` preserve the predicates authored in
+the `from(...)` source-selection clause separately from `where(...)`. Their
+`Conditions` and `Expression` describe only the source clause; condition
+indexes in that expression are local to the accompanying source conditions.
+The legacy top-level `Conditions` and `Expression` continue to include both
+`from(...)` and `where(...)` predicates in their existing combined form. A
+damaged `from(...)` clause does not publish partial source metadata, while an
+intact `from(...)` remains available when only `where(...)` is damaged. This
+records authored structure without interpreting source predicates as a
+particular log-set or event-type contract.
 For condition-shape changes, see [MIGRATION.md](MIGRATION.md).
 
 ## Incomplete input-filter structure

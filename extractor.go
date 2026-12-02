@@ -67,6 +67,13 @@ type Timeslice struct {
 	Value string `json:"value"`
 }
 
+// FromSelection preserves source-selection predicates independently from
+// WHERE predicates. Expression condition indexes are local to Conditions.
+type FromSelection struct {
+	Conditions []Condition          `json:"conditions"`
+	Expression *ConditionExpression `json:"expression,omitempty"`
+}
+
 // ParseResult contains all conditions extracted from the query
 type ParseResult struct {
 	// ExpressionIncomplete means FROM/WHERE structure is damaged or syntax
@@ -77,6 +84,7 @@ type ParseResult struct {
 	Loose          bool                 `json:"loose,omitempty"`
 	Conditions     []Condition          `json:"conditions"`
 	Expression     *ConditionExpression `json:"expression,omitempty"`
+	From           *FromSelection       `json:"from,omitempty"`
 	GroupByFields  []string             `json:"group_by_fields,omitempty"` // Fields from groupby clause
 	ComputedFields map[string]string    `json:"computed_fields,omitempty"` // Map of computed field name -> source field
 	Having         *HavingPredicate     `json:"having,omitempty"`          // Post-aggregation predicate
@@ -121,6 +129,7 @@ type conditionExtractor struct {
 	*BaseLEQLParserVisitor
 	conditions           []Condition
 	expression           *ConditionExpression
+	from                 *FromSelection
 	expressionIncomplete bool
 	groupByFields        []string
 	computedFields       map[string]string
@@ -286,6 +295,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		Loose:                extractor.loose,
 		Conditions:           extractor.conditions,
 		Expression:           extractor.expression,
+		From:                 extractor.from,
 		ExpressionIncomplete: extractor.expressionIncomplete,
 		GroupByFields:        extractor.groupByFields,
 		ComputedFields:       extractor.computedFields,
@@ -451,11 +461,21 @@ func (e *conditionExtractor) visitQuery(ctx *QueryContext) {
 // visitFromClause handles the from(...) clause (log source selection).
 func (e *conditionExtractor) visitFromClause(ctx *FromClauseContext) {
 	e.commands = append(e.commands, "from")
-	if e.sourceSyntaxDamage[ctx] || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+	intact := !e.sourceSyntaxDamage[ctx] && e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN())
+	if !intact {
 		e.expressionIncomplete = true
 	}
 	if ctx.Expression() != nil {
-		e.mergeClauseExpression(e.buildExpression(ctx.Expression().(antlr.ParseTree)))
+		start := len(e.conditions)
+		expression := e.buildExpression(ctx.Expression().(antlr.ParseTree))
+		e.mergeClauseExpression(expression)
+		if intact && expression != nil && len(e.conditions) > start {
+			e.budget.reserveOutput(1)
+			e.from = &FromSelection{
+				Conditions: cloneSemanticConditions(e.conditions[start:], e.budget),
+				Expression: cloneConditionExpressionOffset(expression, -start, e.budget),
+			}
+		}
 	}
 }
 
@@ -796,12 +816,36 @@ func conditionIndexExpression(index int) *ConditionExpression {
 	return &ConditionExpression{Operator: BooleanCondition, ConditionIndex: index}
 }
 
+func cloneConditionExpressionOffset(expression *ConditionExpression, offset int, budget *parseBudget) *ConditionExpression {
+	budget.step()
+	if expression == nil {
+		return nil
+	}
+	budget.reserveOutput(1)
+	clone := &ConditionExpression{Operator: expression.Operator, ConditionIndex: expression.ConditionIndex + offset}
+	if len(expression.Children) > 0 {
+		budget.reserveOutput(len(expression.Children))
+		clone.Children = make([]*ConditionExpression, 0, len(expression.Children))
+		for _, child := range expression.Children {
+			clone.Children = append(clone.Children, cloneConditionExpressionOffset(child, offset, budget))
+		}
+	}
+	return clone
+}
+
 // synchronizeLogicalOps makes the legacy flat condition projection agree with
 // the effective connective between adjacent leaves in Expression. Expression
 // remains the source of truth for nested grouping, which LogicalOp cannot
 // represent by itself.
 func (e *conditionExtractor) synchronizeLogicalOps() {
-	if e.expression == nil || len(e.conditions) == 0 {
+	synchronizeConditionLogicalOps(e.conditions, e.expression, e.budget)
+	if e.from != nil {
+		synchronizeConditionLogicalOps(e.from.Conditions, e.from.Expression, e.budget)
+	}
+}
+
+func synchronizeConditionLogicalOps(conditions []Condition, expression *ConditionExpression, budget *parseBudget) {
+	if expression == nil || len(conditions) == 0 {
 		return
 	}
 	type frame struct {
@@ -811,16 +855,16 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 	// Charge work for the temporary connector projection and initial traversal
 	// frame before allocating them. This is temporary memory, not returned output;
 	// additional stack entries are charged before each append below.
-	for range e.conditions {
-		e.budget.step()
+	for range conditions {
+		budget.step()
 	}
-	e.budget.step()
-	connectors := make([]string, len(e.conditions))
-	stack := []frame{{expression: e.expression, incoming: "AND"}}
+	budget.step()
+	connectors := make([]string, len(conditions))
+	stack := []frame{{expression: expression, incoming: "AND"}}
 	valid := true
 	nextCondition := 0
 	for len(stack) > 0 {
-		e.budget.step()
+		budget.step()
 		current := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		if current.expression == nil {
@@ -830,7 +874,7 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 		switch current.expression.Operator {
 		case BooleanCondition:
 			index := current.expression.ConditionIndex
-			if len(current.expression.Children) != 0 || index != nextCondition || index >= len(e.conditions) {
+			if len(current.expression.Children) != 0 || index != nextCondition || index >= len(conditions) {
 				valid = false
 				continue
 			}
@@ -851,7 +895,7 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 				continue
 			}
 			for index := len(children) - 1; index >= 0; index-- {
-				e.budget.step()
+				budget.step()
 				incoming := current.incoming
 				if index > 0 {
 					incoming = string(current.expression.Operator)
@@ -865,16 +909,16 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 	if !valid {
 		return
 	}
-	if nextCondition != len(e.conditions) {
+	if nextCondition != len(conditions) {
 		return
 	}
 	// Charge the complete mutation pass before changing any public condition.
 	// If work/cancellation limits abort, the existing projection remains intact.
-	for range e.conditions {
-		e.budget.step()
+	for range conditions {
+		budget.step()
 	}
-	for index := range e.conditions {
-		e.conditions[index].LogicalOp = connectors[index]
+	for index := range conditions {
+		conditions[index].LogicalOp = connectors[index]
 	}
 }
 

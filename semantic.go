@@ -9,19 +9,27 @@ type SemanticQuery struct {
 	ExpressionIncomplete bool `json:"expression_incomplete,omitempty"`
 	// Loose preserves the trailing WHERE modifier, with scoped provenance on
 	// Conditions. It does not imply universal operator normalization.
-	Loose          bool                `json:"loose,omitempty"`
-	Conditions     []Condition         `json:"conditions,omitempty"`
-	Expression     *SemanticExpression `json:"expression,omitempty"`
-	GroupByFields  []string            `json:"group_by_fields,omitempty"`
-	ComputedFields map[string]string   `json:"computed_fields,omitempty"`
-	Having         *HavingPredicate    `json:"having,omitempty"`
-	Timeslice      *Timeslice          `json:"timeslice,omitempty"`
-	Projections    []Projection        `json:"projections,omitempty"`
-	Sort           []SortSpecification `json:"sort,omitempty"`
-	LimitValues    []string            `json:"limit_values,omitempty"`
-	Commands       []string            `json:"commands,omitempty"`
-	Joins          []SemanticJoin      `json:"joins,omitempty"`
-	Errors         []string            `json:"errors,omitempty"`
+	Loose          bool                   `json:"loose,omitempty"`
+	Conditions     []Condition            `json:"conditions,omitempty"`
+	Expression     *SemanticExpression    `json:"expression,omitempty"`
+	From           *SemanticFromSelection `json:"from,omitempty"`
+	GroupByFields  []string               `json:"group_by_fields,omitempty"`
+	ComputedFields map[string]string      `json:"computed_fields,omitempty"`
+	Having         *HavingPredicate       `json:"having,omitempty"`
+	Timeslice      *Timeslice             `json:"timeslice,omitempty"`
+	Projections    []Projection           `json:"projections,omitempty"`
+	Sort           []SortSpecification    `json:"sort,omitempty"`
+	LimitValues    []string               `json:"limit_values,omitempty"`
+	Commands       []string               `json:"commands,omitempty"`
+	Joins          []SemanticJoin         `json:"joins,omitempty"`
+	Errors         []string               `json:"errors,omitempty"`
+}
+
+// SemanticFromSelection preserves FROM predicates independently from WHERE.
+// Expression condition pointers reference this selection's Conditions.
+type SemanticFromSelection struct {
+	Conditions []Condition         `json:"conditions"`
+	Expression *SemanticExpression `json:"expression,omitempty"`
 }
 
 // SemanticExpression preserves boolean grouping while pointing directly at
@@ -95,6 +103,14 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 		Commands:             cloneSemanticStrings(result.Commands, budget),
 		Joins:                semanticJoinsFromParseJoins(result.Joins, budget),
 		Errors:               cloneSemanticStrings(result.Errors, budget),
+	}
+	if result.From != nil {
+		fromConditions := cloneSemanticConditions(result.From.Conditions, budget)
+		semantic.From = &SemanticFromSelection{
+			Conditions: fromConditions,
+			Expression: semanticExpressionFromParseExpression(result.From.Expression, fromConditions, budget),
+		}
+		budget.reserveOutput(1)
 	}
 	if !result.ExpressionIncomplete {
 		semantic.Expression = semanticExpressionFromParseExpression(result.Expression, semantic.Conditions, budget)
