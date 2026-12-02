@@ -142,6 +142,9 @@ examples, and focused regression tests exercise comparisons, Boolean
 precedence, negation, regex and IP operands, typed values, known-field
 shorthand, aggregation, and malformed-input boundaries. Generated template
 rows are not counted as real-world corpus coverage.
+The collected and Sigma-derived corpus tests reject unexpected parse errors;
+two intentionally invalid `select` combinations require specific diagnostics.
+These gates check parsing and basic output presence, not full semantic equivalence.
 
 ### Calculation metadata
 

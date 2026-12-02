@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -14,14 +15,18 @@ type corpusEntry struct {
 	Description string `json:"description"`
 }
 
+// These synthetic corpus entries deliberately combine select with analytics,
+// which Rapid7 excludes. Require the precise diagnostics instead of treating
+// arbitrary parser failures as an acceptable percentage of the corpus.
+var invalidCorpusQueries = map[string][]string{
+	`select(user, geoip_country_name, service) where(result=SUCCESS AND geoip_country_name!="United States") groupby(user, geoip_country_name) calculate(count) sort(desc)`: {"select cannot be used with groupby", "select cannot be used with calculate"},
+	`select(user as account, geoip_country_name as country) where(result=SUCCESS) groupby(account, country)`:                                                                {"select cannot be used with groupby"},
+}
+
 // TestCorpus tests the LEQL parser against a corpus of real-world queries
 // sourced from Rapid7 InsightIDR documentation and common usage patterns.
 func TestCorpus(t *testing.T) {
 	corpusPath := "testdata/corpus.json"
-
-	if _, err := os.Stat(corpusPath); os.IsNotExist(err) {
-		t.Skip("Corpus not available at testdata/corpus.json")
-	}
 
 	data, err := os.ReadFile(corpusPath)
 	if err != nil {
@@ -54,8 +59,18 @@ func TestCorpus(t *testing.T) {
 			}()
 
 			result := ExtractConditions(e.Query)
+			if expected, invalid := invalidCorpusQueries[e.Query]; invalid {
+				if !reflect.DeepEqual(result.Errors, expected) {
+					t.Errorf("invalid corpus query [%d] %q: errors=%v, want %v", i, e.Query, result.Errors, expected)
+				}
+			} else if len(result.Errors) != 0 {
+				t.Errorf("corpus query [%d] %q: unexpected errors=%v", i, e.Query, result.Errors)
+			}
 
 			hasConditions := len(result.Conditions) > 0 || len(result.GroupByFields) > 0 || len(result.Commands) > 0
+			if !hasConditions {
+				t.Errorf("corpus query [%d] %q produced no conditions or clauses", i, e.Query)
+			}
 			hasErrors := len(result.Errors) > 0
 
 			switch {
@@ -102,20 +117,6 @@ func TestCorpus(t *testing.T) {
 	// Hard failures
 	if panicked > 0 {
 		t.Errorf("Parser panicked on %d/%d queries (%.1f%%) — panic rate must be 0%%", panicked, total, panicRate)
-	}
-	if successRate < 50 {
-		t.Errorf("Success rate %.1f%% is below 50%% threshold (success=%d, total=%d)", successRate, success, total)
-	}
-
-	// Informational warnings (do not fail the test)
-	if failedRate > 20 {
-		t.Logf("WARNING: Failed rate %.1f%% is above 20%% — consider improving grammar coverage", failedRate)
-	}
-
-	// Log queries with parse errors for grammar improvement tracking
-	if partial > 0 || failed > 0 {
-		t.Logf("")
-		t.Logf("Queries with errors may indicate grammar gaps. Review the errors above to decide if grammar fixes are warranted.")
 	}
 }
 
@@ -194,8 +195,8 @@ func TestSigmaConvertedCorpus(t *testing.T) {
 	if panicked > 0 {
 		t.Errorf("Parser panicked on %d queries", panicked)
 	}
-	if successRate < 99 {
-		t.Errorf("Success rate %.1f%% is below 99%% threshold", successRate)
+	if partial != 0 || failed != 0 {
+		t.Errorf("Sigma-converted corpus has %d partial and %d failed queries", partial, failed)
 	}
 }
 
