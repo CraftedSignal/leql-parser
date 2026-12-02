@@ -17,6 +17,9 @@ func TestHavingPredicateSurvivesPublicProjections(t *testing.T) {
 		{`where(status=200) groupby(user) calculate(bytes) having(bytes!=0)`, "bytes", "", "!=", "number", "0"},
 		{`where(status=200) groupby(user) calculate(sum:"event.size") having(sum:"event.size"<1e20)`, "sum", "event.size", "<", "number", "1e20"},
 		{`where(status=200) groupby(user) calculate(average:duration) having(average:duration="10")`, "avg", "duration", "=", "string", "10"},
+		{`where(status=200) groupby(user) calculate(percentile(95):duration) having(percentile(95):duration>10)`, "percentile(95)", "duration", ">", "number", "10"},
+		{`where(status=200) groupby(user) calculate(percentile(99):duration) having(pctl(99):duration>10)`, "percentile(99)", "duration", ">", "number", "10"},
+		{`where(status=200) groupby(user) calculate(percentile(95):"") having(percentile(95):"">10)`, "percentile(95)", "", ">", "number", "10"},
 	} {
 		ctx := context.Background()
 		for name, result := range map[string]any{
@@ -60,7 +63,7 @@ func TestHavingPredicateSurvivesPublicProjections(t *testing.T) {
 }
 
 func TestHavingCalculationRequiresCalculateClause(t *testing.T) {
-	for _, query := range []string{`groupby(user) having(sum:duration>10)`, `where(status=200) groupby(user) having(unique:country>1)`} {
+	for _, query := range []string{`groupby(user) having(sum:duration>10)`, `where(status=200) groupby(user) having(unique:country>1)`, `groupby(user) having(percentile(95):duration>10)`, `groupby(user) having(percentile(95):"">10)`} {
 		t.Run(query, func(t *testing.T) {
 			parsed := ExtractConditions(query)
 			if len(parsed.Errors) == 0 || parsed.Having != nil {
@@ -69,6 +72,17 @@ func TestHavingCalculationRequiresCalculateClause(t *testing.T) {
 			analyzed := AnalyzeQuery(query)
 			if len(analyzed.Errors) == 0 || analyzed.Having != nil {
 				t.Errorf("analysis accepted a calculated having without calculate(): %+v", analyzed)
+			}
+		})
+	}
+	for _, query := range []string{`groupby(user) having(percentile(95)>10)`, `groupby(user) having(pctl(95)>10)`, `groupby(user) having(percentile(95):>10)`} {
+		t.Run(query, func(t *testing.T) {
+			parsed, analyzed := ExtractConditions(query), AnalyzeQuery(query)
+			if len(parsed.Errors) == 0 || parsed.Having != nil {
+				t.Errorf("extraction accepted missing or malformed percentile key: %+v", parsed)
+			}
+			if len(analyzed.Errors) == 0 || analyzed.Having != nil {
+				t.Errorf("analysis accepted missing or malformed percentile key: %+v", analyzed)
 			}
 		})
 	}

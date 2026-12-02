@@ -187,6 +187,9 @@ constraints or execute the calculation.
 
 `Having` separately describes a post-aggregation group predicate: its normalized
 function name, optional field, comparison operator, and typed right-hand operand.
+For percentile predicates, `function` retains the normalized percentile argument
+as `percentile(N)`. HAVING percentile syntax requires an explicit `:key` and
+accepts both `percentile(N):key` and `pctl(N):key`.
 It is not included in `Conditions` or `Expression`, which describe input-event
 filters. As with calculations, this records parsed syntax and does not establish
 that every accepted combination can be executed by a particular server. Rapid7

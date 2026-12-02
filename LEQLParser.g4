@@ -201,6 +201,11 @@ havingClause
 havingCondition
     : calcFunction comparisonOp value
     | calcFunctionWithField comparisonOp value
+    | havingPercentileFunction comparisonOp value
+    ;
+
+havingPercentileFunction
+    : ( PERCENTILE | PCTL ) LPAREN NUMBER RPAREN COLON fieldName
     ;
 
 // CALCULATE clause: calculate(function) or calculate(function:field)

@@ -607,7 +607,19 @@ func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 		return // A quoted empty string has source text; a missing value does not.
 	}
 	function, field := "", ""
-	if withField := condition.CalcFunctionWithField(); withField != nil {
+	if percentile := condition.HavingPercentileFunction(); percentile != nil {
+		if percentile.NUMBER() == nil || percentile.FieldName() == nil {
+			return
+		}
+		function = "percentile(" + percentile.NUMBER().GetText() + ")"
+		field = stripQuotes(percentile.FieldName().GetText())
+		query, ok := ctx.GetParent().(*QueryContext)
+		if !ok || !e.hasCalculateField(query.CalculateClause()) {
+			e.budget.reserveOutput(1)
+			e.errors = append(e.errors, "having field calculation requires calculate(function:key)")
+			return
+		}
+	} else if withField := condition.CalcFunctionWithField(); withField != nil {
 		if withField.FieldName() == nil {
 			return
 		}

@@ -205,6 +205,9 @@ type LEQLParserVisitor interface {
 	// Visit a parse tree produced by LEQLParser#havingCondition.
 	VisitHavingCondition(ctx *HavingConditionContext) interface{}
 
+	// Visit a parse tree produced by LEQLParser#havingPercentileFunction.
+	VisitHavingPercentileFunction(ctx *HavingPercentileFunctionContext) interface{}
+
 	// Visit a parse tree produced by LEQLParser#calculateClause.
 	VisitCalculateClause(ctx *CalculateClauseContext) interface{}
 
