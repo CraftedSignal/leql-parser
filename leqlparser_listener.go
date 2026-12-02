@@ -205,6 +205,9 @@ type LEQLParserListener interface {
 	// EnterHavingCondition is called when entering the havingCondition production.
 	EnterHavingCondition(c *HavingConditionContext)
 
+	// EnterHavingPercentileFunction is called when entering the havingPercentileFunction production.
+	EnterHavingPercentileFunction(c *HavingPercentileFunctionContext)
+
 	// EnterCalculateClause is called when entering the calculateClause production.
 	EnterCalculateClause(c *CalculateClauseContext)
 
@@ -432,6 +435,9 @@ type LEQLParserListener interface {
 
 	// ExitHavingCondition is called when exiting the havingCondition production.
 	ExitHavingCondition(c *HavingConditionContext)
+
+	// ExitHavingPercentileFunction is called when exiting the havingPercentileFunction production.
+	ExitHavingPercentileFunction(c *HavingPercentileFunctionContext)
 
 	// ExitCalculateClause is called when exiting the calculateClause production.
 	ExitCalculateClause(c *CalculateClauseContext)

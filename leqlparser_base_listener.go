@@ -442,6 +442,13 @@ func (s *BaseLEQLParserListener) EnterHavingCondition(ctx *HavingConditionContex
 // ExitHavingCondition is called when production havingCondition is exited.
 func (s *BaseLEQLParserListener) ExitHavingCondition(ctx *HavingConditionContext) {}
 
+// EnterHavingPercentileFunction is called when production havingPercentileFunction is entered.
+func (s *BaseLEQLParserListener) EnterHavingPercentileFunction(ctx *HavingPercentileFunctionContext) {
+}
+
+// ExitHavingPercentileFunction is called when production havingPercentileFunction is exited.
+func (s *BaseLEQLParserListener) ExitHavingPercentileFunction(ctx *HavingPercentileFunctionContext) {}
+
 // EnterCalculateClause is called when production calculateClause is entered.
 func (s *BaseLEQLParserListener) EnterCalculateClause(ctx *CalculateClauseContext) {}
 

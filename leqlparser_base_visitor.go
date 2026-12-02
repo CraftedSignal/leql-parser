@@ -271,6 +271,10 @@ func (v *BaseLEQLParserVisitor) VisitHavingCondition(ctx *HavingConditionContext
 	return v.VisitChildren(ctx)
 }
 
+func (v *BaseLEQLParserVisitor) VisitHavingPercentileFunction(ctx *HavingPercentileFunctionContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
 func (v *BaseLEQLParserVisitor) VisitCalculateClause(ctx *CalculateClauseContext) interface{} {
 	return v.VisitChildren(ctx)
 }
