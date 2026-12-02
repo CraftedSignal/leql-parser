@@ -1803,8 +1803,8 @@ func HasComplexWhereConditions(result *ParseResult) bool {
 // GetEventTypeFromConditions returns a known event type only when the complete
 // Boolean expression requires one positive literal EventID/EventCode match.
 // Unknown predicates cannot establish a type; every OR arm must require the
-// same type. Errors, ambiguous legacy flat results and malformed or over-budget
-// trees fail closed. This is a conservative inference, not a query evaluator.
+// same type. Incomplete expressions, errors, ambiguous legacy flat results
+// and malformed or over-budget trees fail closed. This is a conservative inference, not a query evaluator.
 func GetEventTypeFromConditions(result *ParseResult) string {
 	return eventTypeProof(result)
 }

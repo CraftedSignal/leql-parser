@@ -14,7 +14,7 @@ const eventTypeMaxBytes = 128 << 10
 const eventTypeConflict = "conflict"
 
 func eventTypeProof(result *ParseResult) string {
-	if result == nil || len(result.Errors) > 0 || result.Loose || len(result.Conditions) == 0 || len(result.Conditions) > eventTypeMaxItems {
+	if result == nil || result.ExpressionIncomplete || len(result.Errors) > 0 || result.Loose || len(result.Conditions) == 0 || len(result.Conditions) > eventTypeMaxItems {
 		return ""
 	}
 	remaining := eventTypeMaxBytes
