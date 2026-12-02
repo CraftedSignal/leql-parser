@@ -11,9 +11,9 @@ import (
 func TestHavingLexicalDamageDoesNotInventPredicate(t *testing.T) {
 	for _, query := range []string{
 		`where(status=200) groupby(user) having(count>1@ ) sort(desc)`,
-		`where(status=200) groupby(user) having(sum:duration@ >1) sort(desc)`,
+		`where(status=200) groupby(user) calculate(sum:duration) having(sum:duration@ >1) sort(desc)`,
 		`where(status=200) groupby(user) having(count@ >1) sort(desc)`,
-		`where(status=200) groupby(user) having(sum:"中😀" >1@ ) sort(desc)`,
+		`where(status=200) groupby(user) calculate(sum:"中😀") having(sum:"中😀" >1@ ) sort(desc)`,
 		`where(status=200) groupby(user) having(count>1 sort(desc)`,
 	} {
 		for name, result := range clausePublicResults(query) {
@@ -45,7 +45,7 @@ func TestHavingRecoveryIsClauseLocal(t *testing.T) {
 	for _, query := range []string{
 		`where(status@ =200) groupby(user) having(count>1) sort(desc)`,
 		`where(status=200) groupby(user) having(count>1) sort(desc@ )`,
-		`where(status=200) groupby(user) having(sum:"中😀@" >1) sort(desc)`,
+		`where(status=200) groupby(user) calculate(sum:"中😀@") having(sum:"中😀@" >1) sort(desc)`,
 		`where(status=200) groupby(user) having(count="@") sort(desc)`,
 	} {
 		for name, result := range clausePublicResults(query) {

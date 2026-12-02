@@ -189,7 +189,10 @@ constraints or execute the calculation.
 function name, optional field, comparison operator, and typed right-hand operand.
 It is not included in `Conditions` or `Expression`, which describe input-event
 filters. As with calculations, this records parsed syntax and does not establish
-that every accepted combination can be executed by a particular server.
+that every accepted combination can be executed by a particular server. Rapid7
+requires a `calculate(function:key)` clause when `having()` uses a field
+calculation; field-qualified HAVING without `calculate()` produces an error and
+withholds the HAVING metadata. See the [HAVING calculation syntax](https://docs.rapid7.com/insightidr/components-for-building-a-query/).
 For `groupby`, `calculate`, `having`, and `timeslice`, discarded lexer text,
 recovered syntax, or a missing delimiter retains diagnostics but omits that
 clause's structured metadata. Independently intact clauses continue to
