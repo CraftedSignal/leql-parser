@@ -67,6 +67,10 @@ type Timeslice struct {
 
 // ParseResult contains all conditions extracted from the query
 type ParseResult struct {
+	// ExpressionIncomplete means FROM/WHERE structure is damaged or syntax
+	// damage cannot be confidently assigned to a non-source clause. Conditions remain best-effort; Expression is withheld. This is
+	// not a general validity flag: callers must still inspect Errors.
+	ExpressionIncomplete bool `json:"expression_incomplete,omitempty"`
 	// Loose preserves the trailing WHERE modifier; FROM conditions remain strict.
 	Loose          bool                 `json:"loose,omitempty"`
 	Conditions     []Condition          `json:"conditions"`
@@ -108,32 +112,36 @@ type JoinInfo struct {
 
 // conditionExtractor walks the parse tree using the visitor pattern to extract conditions.
 type conditionExtractor struct {
-	budget        *parseBudget
-	knownFields   map[string]struct{}
-	lexicalDamage []sourceSpan
+	budget             *parseBudget
+	knownFields        map[string]struct{}
+	lexicalDamage      []sourceSpan
+	sourceSyntaxDamage map[antlr.ParserRuleContext]bool
 	*BaseLEQLParserVisitor
-	conditions       []Condition
-	expression       *ConditionExpression
-	groupByFields    []string
-	computedFields   map[string]string
-	having           *HavingPredicate
-	timeslice        *Timeslice
-	projections      []Projection
-	sort             []SortSpecification
-	limitValues      []string
-	commands         []string
-	errors           []string
-	currentLogicalOp string
-	negated          bool
-	loose            bool
+	conditions           []Condition
+	expression           *ConditionExpression
+	expressionIncomplete bool
+	groupByFields        []string
+	computedFields       map[string]string
+	having               *HavingPredicate
+	timeslice            *Timeslice
+	projections          []Projection
+	sort                 []SortSpecification
+	limitValues          []string
+	commands             []string
+	errors               []string
+	currentLogicalOp     string
+	negated              bool
+	loose                bool
 }
 
 // errorListener collects parse errors
 type errorListener struct {
 	*antlr.DefaultErrorListener
-	errors []string
-	damage []sourceSpan
-	budget *parseBudget
+	errors                   []string
+	damage                   []sourceSpan
+	sourceSyntaxDamage       map[antlr.ParserRuleContext]bool
+	unattributedSyntaxDamage bool
+	budget                   *parseBudget
 }
 
 //go:noinline
@@ -148,13 +156,47 @@ func (l *errorListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol
 		}
 	}
 	// Actual lexer failures discard input without producing parser ErrorNodes.
-	// Manual token-boundary diagnostics use the generated lexer instead.
+	// Token-boundary diagnostics retain their offending token span too.
 	if lexer, ok := recognizer.(*antlr.BaseLexer); ok {
 		end := lexer.GetCharIndex() + 1
 		if size := lexer.GetInputStream().Size(); end > size {
 			end = size
 		}
 		l.damage = append(l.damage, sourceSpan{start: lexer.TokenStartCharIndex, end: end})
+	} else if _, ok := recognizer.(*LEQLLexer); ok {
+		if token, ok := offendingSymbol.(antlr.Token); ok {
+			l.damage = append(l.damage, sourceSpan{start: token.GetStart(), end: token.GetStop() + 1})
+		}
+	}
+	// Some parser recovery (for example a dangling OR) reports an error
+	// without creating an ErrorNode. Record its owning source clause while
+	// the parser context is available; a token offset alone could instead
+	// attribute a missing delimiter to the following intact clause.
+	if parser, ok := recognizer.(antlr.Parser); ok {
+		owned := false
+		for ctx := parser.GetParserRuleContext(); ctx != nil; {
+			l.budget.step()
+			switch ctx.(type) {
+			case *FromClauseContext, *WhereClauseContext:
+				owned = true
+				if l.sourceSyntaxDamage == nil {
+					l.sourceSyntaxDamage = make(map[antlr.ParserRuleContext]bool)
+				}
+				if !l.sourceSyntaxDamage[ctx] {
+					l.budget.reserveOutput(1)
+					l.sourceSyntaxDamage[ctx] = true
+				}
+				ctx = nil
+			case *SelectClauseContext, *GroupbyClauseContext, *CalculateClauseContext, *HavingClauseContext, *SortClauseContext, *LimitClauseContext, *TimesliceClauseContext:
+				owned = true
+				ctx = nil
+			default:
+				ctx, _ = ctx.GetParent().(antlr.ParserRuleContext)
+			}
+		}
+		if !owned {
+			l.unattributedSyntaxDamage = true
+		}
 	}
 	l.errors = append(l.errors, msg)
 }
@@ -211,15 +253,17 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 
 	// Walk the tree using visitor to extract conditions
 	extractor := &conditionExtractor{
-		budget:           budget,
-		knownFields:      knownFields,
-		lexicalDamage:    lexerErrors.damage,
-		conditions:       make([]Condition, 0),
-		groupByFields:    make([]string, 0),
-		computedFields:   make(map[string]string),
-		commands:         make([]string, 0),
-		currentLogicalOp: "AND",
+		budget:             budget,
+		knownFields:        knownFields,
+		lexicalDamage:      lexerErrors.damage,
+		sourceSyntaxDamage: parserErrors.sourceSyntaxDamage,
+		conditions:         make([]Condition, 0),
+		groupByFields:      make([]string, 0),
+		computedFields:     make(map[string]string),
+		commands:           make([]string, 0),
+		currentLogicalOp:   "AND",
 	}
+	extractor.expressionIncomplete = parserErrors.unattributedSyntaxDamage || extractor.hasUnattributedLexicalDamage(tree)
 	extractor.validateRegexLiteralUses(tree)
 	extractor.visit(tree)
 	budget.check()
@@ -229,24 +273,28 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 	allErrors := append(lexerErrors.errors, parserErrors.errors...)
 	allErrors = append(allErrors, extractor.errors...)
 	extractor.synchronizeLogicalOps()
+	if extractor.expressionIncomplete {
+		extractor.expression = nil
+	}
 
 	budget.outputSize(len(extractor.conditions))
 	budget.check()
 
 	return &ParseResult{
-		Loose:          extractor.loose,
-		Conditions:     extractor.conditions,
-		Expression:     extractor.expression,
-		GroupByFields:  extractor.groupByFields,
-		ComputedFields: extractor.computedFields,
-		Having:         extractor.having,
-		Timeslice:      extractor.timeslice,
-		Projections:    extractor.projections,
-		Sort:           extractor.sort,
-		LimitValues:    extractor.limitValues,
-		Commands:       extractor.commands,
-		Joins:          nil,
-		Errors:         allErrors,
+		Loose:                extractor.loose,
+		Conditions:           extractor.conditions,
+		Expression:           extractor.expression,
+		ExpressionIncomplete: extractor.expressionIncomplete,
+		GroupByFields:        extractor.groupByFields,
+		ComputedFields:       extractor.computedFields,
+		Having:               extractor.having,
+		Timeslice:            extractor.timeslice,
+		Projections:          extractor.projections,
+		Sort:                 extractor.sort,
+		LimitValues:          extractor.limitValues,
+		Commands:             extractor.commands,
+		Joins:                nil,
+		Errors:               allErrors,
 	}
 }
 
@@ -401,6 +449,9 @@ func (e *conditionExtractor) visitQuery(ctx *QueryContext) {
 // visitFromClause handles the from(...) clause (log source selection).
 func (e *conditionExtractor) visitFromClause(ctx *FromClauseContext) {
 	e.commands = append(e.commands, "from")
+	if e.sourceSyntaxDamage[ctx] || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+		e.expressionIncomplete = true
+	}
 	if ctx.Expression() != nil {
 		e.mergeClauseExpression(e.buildExpression(ctx.Expression().(antlr.ParseTree)))
 	}
@@ -409,6 +460,9 @@ func (e *conditionExtractor) visitFromClause(ctx *FromClauseContext) {
 // visitWhereClause handles the where(...) clause.
 func (e *conditionExtractor) visitWhereClause(ctx *WhereClauseContext) {
 	e.commands = append(e.commands, "where")
+	if e.sourceSyntaxDamage[ctx] || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+		e.expressionIncomplete = true
+	}
 	e.loose = ctx.LOOSE() != nil
 	start := len(e.conditions)
 	if ctx.Expression() != nil {

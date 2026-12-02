@@ -192,3 +192,32 @@ func (e *conditionExtractor) hasLexicalDamage(ctx antlr.ParserRuleContext) bool 
 	}
 	return false
 }
+
+// Only damage contained by a recognized non-source clause can safely be
+// excluded from input-filter completeness. Root/inter-clause damage may be
+// unparsed filter syntax. Offsets are half-open Unicode code-point spans.
+func (e *conditionExtractor) hasUnattributedLexicalDamage(query IQueryContext) bool {
+	for _, damage := range e.lexicalDamage {
+		e.budget.step()
+		owned := false
+		if query != nil {
+			for _, child := range query.GetChildren() {
+				e.budget.step()
+				switch child.(type) {
+				case *SelectClauseContext, *GroupbyClauseContext, *CalculateClauseContext, *HavingClauseContext, *SortClauseContext, *LimitClauseContext, *TimesliceClauseContext:
+					clause := child.(antlr.ParserRuleContext)
+					if clause.GetStart() != nil && clause.GetStop() != nil && damage.start >= clause.GetStart().GetStart() && damage.end <= clause.GetStop().GetStop()+1 {
+						owned = true
+					}
+				}
+				if owned {
+					break
+				}
+			}
+		}
+		if !owned {
+			return true
+		}
+	}
+	return false
+}

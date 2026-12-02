@@ -4,6 +4,35 @@ The parser extracts conditions and boolean structure from LEQL queries. See
 [PARSING_LIMITS.md](PARSING_LIMITS.md) for cooperative limits and cancellation.
 For condition-shape changes, see [MIGRATION.md](MIGRATION.md).
 
+## Incomplete input-filter structure
+
+`ParseResult` and `SemanticQuery` expose `ExpressionIncomplete` (JSON:
+`expression_incomplete`, omitted when false). If a parsed `from(...)` or
+`where(...)` clause has discarded lexer text, a parser recovery diagnostic
+owned by that clause, recovery nodes, or missing authored delimiters, this
+flag is true and the entire `Expression` is omitted. Parser diagnostics at
+the query root and lexer/boundary damage outside recognized non-source clauses
+also set the flag: unparsed text might be an unfinished filter continuation. For example,
+`where(status=200 OR ) sort(desc)` retains the best-effort `status` condition,
+diagnostics and sorting metadata, but does not publish `status=200` as the
+complete Boolean filter. Damage in either source clause withholds the combined
+FROM/WHERE expression. Flat conditions, loose-WHERE provenance and commands
+remain best-effort recovery metadata.
+
+Analysis preserves this marker and never rebuilds an incomplete expression
+from flat conditions, including after a JSON roundtrip. Legacy/manual results
+without the marker retain the existing fallback. Valid input keeps its existing
+JSON shape. Errors in independent clauses and semantic operand diagnostics do
+not by themselves make the input-filter structure incomplete.
+
+Only parser diagnostics owned by a recognized non-source clause and lexical
+damage fully contained in such a clause are excluded from this marker. For
+example, `where(status=200) sort(desc@ )` retains its intact filter expression,
+but `where(status=200) trailing` and `where(status=200) @` withhold it.
+This remains a structural marker rather than a general query-validity check.
+Always inspect `Errors`; a false marker is not a validity guarantee. Cancellation and resource rejection still return failure
+without partial conditions or expressions.
+
 ## Scoped known-field parsing
 
 Bare words keep keyword-search meaning by default, including dotted words such
