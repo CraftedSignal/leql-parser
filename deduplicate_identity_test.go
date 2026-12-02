@@ -85,3 +85,50 @@ func TestDeduplicateParsedAndLegacyDelimitedPredicates(t *testing.T) {
 		}
 	}
 }
+
+func TestDeduplicateConditionsPreservesInvalidUTF8(t *testing.T) {
+	for _, change := range []func(*Condition, string){
+		func(c *Condition, s string) { c.Field = s }, func(c *Condition, s string) { c.SourceField = s },
+		func(c *Condition, s string) { c.Operator = s }, func(c *Condition, s string) { c.Value = s }, func(c *Condition, s string) { c.RegexFlags = s },
+		func(c *Condition, s string) { c.Alternatives = []string{s} },
+		func(c *Condition, s string) { c.RHS = &Operand{Kind: OperandString, Value: s} },
+		func(c *Condition, s string) {
+			c.RHS = &Operand{Kind: OperandList, Items: []Operand{{Kind: OperandString, Value: s}}}
+		},
+		func(c *Condition, s string) { c.RHS = &Operand{Kind: OperandKind(s)} },
+		func(c *Condition, s string) { c.RHS = &Operand{Wrapper: OperandWrapper(s)} },
+		func(c *Condition, s string) { c.RHS = &Operand{RegexFlags: s} },
+	} {
+		var conditions []Condition
+		for _, value := range []string{"\xff", "\xfe", "\ufffd"} {
+			c := Condition{Field: "a", Operator: "=", Value: "x"}
+			change(&c, value)
+			conditions = append(conditions, c)
+		}
+		if got := DeduplicateConditions(conditions); !reflect.DeepEqual(got, conditions) {
+			t.Fatalf("invalid UTF-8 predicates aliased: got %#v want %#v", got, conditions)
+		}
+		if got := DeduplicateConditions(append(append([]Condition{}, conditions...), conditions...)); !reflect.DeepEqual(got, conditions) {
+			t.Fatalf("identical invalid-byte predicates did not deduplicate: got %#v want %#v", got, conditions)
+		}
+	}
+}
+
+func TestDeduplicateConditionsValidReplacementRuneStillDeduplicates(t *testing.T) {
+	c := Condition{Field: "\ufffd", Operator: "=", Value: "\ufffd", RHS: &Operand{Kind: OperandList, Items: []Operand{{Kind: OperandString, Value: "\ufffd"}}}}
+	if got := DeduplicateConditions([]Condition{c, c}); len(got) != 1 {
+		t.Fatalf("valid replacement rune lost deduplication: %+v", got)
+	}
+}
+
+func TestDeduplicateInvalidUTF8IdentityIncludesPositionAndLength(t *testing.T) {
+	for _, conditions := range [][]Condition{
+		{{Value: "\xff", RegexFlags: "\ufffd"}, {Value: "\ufffd", RegexFlags: "\xff"}},
+		{{RHS: &Operand{Kind: OperandList, Items: []Operand{{Value: "\xff"}, {Value: "\ufffd"}}}}, {RHS: &Operand{Kind: OperandList, Items: []Operand{{Value: "\ufffd"}, {Value: "\xff"}}}}},
+		{{Alternatives: []string{"\xff\xfe", "\xff"}}, {Alternatives: []string{"\xff", "\xfe\xff"}}},
+	} {
+		if got := DeduplicateConditions(append(append([]Condition{}, conditions...), conditions...)); !reflect.DeepEqual(got, conditions) {
+			t.Fatalf("invalid-byte identity lost position or boundaries: got %#v want %#v", got, conditions)
+		}
+	}
+}

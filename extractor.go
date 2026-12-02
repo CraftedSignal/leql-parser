@@ -2,10 +2,12 @@ package leql
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/antlr4-go/antlr/v4"
 )
@@ -1739,11 +1741,13 @@ func DeduplicateConditions(conditions []Condition) []Condition {
 }
 
 func conditionDedupKey(cond Condition) string {
-	// Identity is a structured encoding: field names, literal values and list
-	// items may contain any delimiter used by a concatenated key. Preserve the
-	// existing case folding and predicate (rather than occurrence) identity.
-	cond.Field = strings.ToLower(cond.Field)
-	cond.SourceField = strings.ToLower(cond.SourceField)
+	// Fold only valid strings: Unicode case folding would replace invalid bytes.
+	if utf8.ValidString(cond.Field) {
+		cond.Field = strings.ToLower(cond.Field)
+	}
+	if utf8.ValidString(cond.SourceField) {
+		cond.SourceField = strings.ToLower(cond.SourceField)
+	}
 	cond.PipeStage = 0
 	cond.LogicalOp = ""
 	if len(cond.Alternatives) == 0 {
@@ -1755,7 +1759,47 @@ func conditionDedupKey(cond Condition) string {
 		// has no reliable identity and must not remove another predicate.
 		return ""
 	}
+	// JSON replaces invalid UTF-8. Supplement its canonical identity with each
+	// invalid string's traversal position, byte length and original bytes.
+	var invalid []byte
+	var position uint64
+	for _, value := range []string{cond.Field, cond.Operator, cond.Value, cond.RegexFlags, cond.SourceField} {
+		invalid = appendInvalidDedupString(invalid, value, &position)
+	}
+	for _, value := range cond.Alternatives {
+		invalid = appendInvalidDedupString(invalid, value, &position)
+	}
+	// Marshal has already rejected cycles, so the operand walk is acyclic.
+	invalid = appendInvalidDedupOperands(invalid, cond.RHS, &position)
+	if len(invalid) > 0 {
+		// JSON never contains an unescaped NUL byte; this separates the suffix.
+		encoded = append(encoded, 0)
+		encoded = append(encoded, invalid...)
+	}
 	return string(encoded)
+}
+
+func appendInvalidDedupString(key []byte, value string, position *uint64) []byte {
+	if !utf8.ValidString(value) {
+		key = binary.AppendUvarint(key, *position)
+		key = binary.AppendUvarint(key, uint64(len(value)))
+		key = append(key, value...)
+	}
+	*position++
+	return key
+}
+
+func appendInvalidDedupOperands(key []byte, operand *Operand, position *uint64) []byte {
+	if operand == nil {
+		return key
+	}
+	for _, value := range []string{string(operand.Kind), operand.Value, operand.RegexFlags, string(operand.Wrapper)} {
+		key = appendInvalidDedupString(key, value, position)
+	}
+	for i := range operand.Items {
+		key = appendInvalidDedupOperands(key, &operand.Items[i], position)
+	}
+	return key
 }
 
 func boolKey(value bool) string {
