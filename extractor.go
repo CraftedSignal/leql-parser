@@ -1729,7 +1729,7 @@ func DeduplicateConditions(conditions []Condition) []Condition {
 
 	for _, cond := range conditions {
 		key := conditionDedupKey(cond)
-		if !seen[key] {
+		if key == "" || !seen[key] {
 			seen[key] = true
 			result = append(result, cond)
 		}
@@ -1739,17 +1739,23 @@ func DeduplicateConditions(conditions []Condition) []Condition {
 }
 
 func conditionDedupKey(cond Condition) string {
-	rhs, _ := json.Marshal(cond.RHS)
-	return strings.ToLower(cond.Field) + "|" +
-		cond.Operator + "|" +
-		cond.Value + "|" +
-		boolKey(cond.Negated) + "|" +
-		boolKey(cond.Loose) + "|" +
-		boolKey(cond.CaseInsensitive) + "|" +
-		cond.RegexFlags + "|" +
-		boolKey(cond.IsComputed) + "|" +
-		strings.ToLower(cond.SourceField) + "|" +
-		strings.Join(cond.Alternatives, "\x00") + "|" + string(rhs)
+	// Identity is a structured encoding: field names, literal values and list
+	// items may contain any delimiter used by a concatenated key. Preserve the
+	// existing case folding and predicate (rather than occurrence) identity.
+	cond.Field = strings.ToLower(cond.Field)
+	cond.SourceField = strings.ToLower(cond.SourceField)
+	cond.PipeStage = 0
+	cond.LogicalOp = ""
+	if len(cond.Alternatives) == 0 {
+		cond.Alternatives = nil
+	}
+	encoded, err := json.Marshal(cond)
+	if err != nil {
+		// Caller-built operands can contain cycles. An unencodable predicate
+		// has no reliable identity and must not remove another predicate.
+		return ""
+	}
+	return string(encoded)
 }
 
 func boolKey(value bool) string {
