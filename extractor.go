@@ -531,13 +531,10 @@ func (e *conditionExtractor) visitTimesliceClause(ctx *TimesliceClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 	e.commands = append(e.commands, "having")
-	if ctx == nil || ctx.HavingCondition() == nil {
+	if ctx == nil || ctx.HavingCondition() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
 		return
 	}
 	condition := ctx.HavingCondition()
-	if e.hasRecoveryNode(condition) {
-		return
-	}
 	if condition.ComparisonOp() == nil || condition.Value() == nil {
 		return
 	}
