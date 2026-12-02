@@ -67,6 +67,13 @@ type Timeslice struct {
 	Value string `json:"value"`
 }
 
+// FromSelection preserves source-selection predicates independently from
+// WHERE predicates. Expression condition indexes are local to Conditions.
+type FromSelection struct {
+	Conditions []Condition          `json:"conditions"`
+	Expression *ConditionExpression `json:"expression,omitempty"`
+}
+
 // ParseResult contains all conditions extracted from the query
 type ParseResult struct {
 	// ExpressionIncomplete means FROM/WHERE structure is damaged or syntax
@@ -77,6 +84,7 @@ type ParseResult struct {
 	Loose          bool                 `json:"loose,omitempty"`
 	Conditions     []Condition          `json:"conditions"`
 	Expression     *ConditionExpression `json:"expression,omitempty"`
+	From           *FromSelection       `json:"from,omitempty"`
 	GroupByFields  []string             `json:"group_by_fields,omitempty"` // Fields from groupby clause
 	ComputedFields map[string]string    `json:"computed_fields,omitempty"` // Map of computed field name -> source field
 	Having         *HavingPredicate     `json:"having,omitempty"`          // Post-aggregation predicate
@@ -121,6 +129,7 @@ type conditionExtractor struct {
 	*BaseLEQLParserVisitor
 	conditions           []Condition
 	expression           *ConditionExpression
+	from                 *FromSelection
 	expressionIncomplete bool
 	groupByFields        []string
 	computedFields       map[string]string
@@ -286,6 +295,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		Loose:                extractor.loose,
 		Conditions:           extractor.conditions,
 		Expression:           extractor.expression,
+		From:                 extractor.from,
 		ExpressionIncomplete: extractor.expressionIncomplete,
 		GroupByFields:        extractor.groupByFields,
 		ComputedFields:       extractor.computedFields,
@@ -451,11 +461,21 @@ func (e *conditionExtractor) visitQuery(ctx *QueryContext) {
 // visitFromClause handles the from(...) clause (log source selection).
 func (e *conditionExtractor) visitFromClause(ctx *FromClauseContext) {
 	e.commands = append(e.commands, "from")
-	if e.sourceSyntaxDamage[ctx] || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+	intact := !e.sourceSyntaxDamage[ctx] && e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN())
+	if !intact {
 		e.expressionIncomplete = true
 	}
 	if ctx.Expression() != nil {
-		e.mergeClauseExpression(e.buildExpression(ctx.Expression().(antlr.ParseTree)))
+		start := len(e.conditions)
+		expression := e.buildExpression(ctx.Expression().(antlr.ParseTree))
+		e.mergeClauseExpression(expression)
+		if intact && expression != nil && len(e.conditions) > start {
+			e.budget.reserveOutput(1)
+			e.from = &FromSelection{
+				Conditions: cloneSemanticConditions(e.conditions[start:], e.budget),
+				Expression: cloneConditionExpressionOffset(expression, -start, e.budget),
+			}
+		}
 	}
 }
 
@@ -794,6 +814,23 @@ func (e *conditionExtractor) conditionRangeExpression(start, end int) *Condition
 
 func conditionIndexExpression(index int) *ConditionExpression {
 	return &ConditionExpression{Operator: BooleanCondition, ConditionIndex: index}
+}
+
+func cloneConditionExpressionOffset(expression *ConditionExpression, offset int, budget *parseBudget) *ConditionExpression {
+	budget.step()
+	if expression == nil {
+		return nil
+	}
+	budget.reserveOutput(1)
+	clone := &ConditionExpression{Operator: expression.Operator, ConditionIndex: expression.ConditionIndex + offset}
+	if len(expression.Children) > 0 {
+		budget.reserveOutput(len(expression.Children))
+		clone.Children = make([]*ConditionExpression, 0, len(expression.Children))
+		for _, child := range expression.Children {
+			clone.Children = append(clone.Children, cloneConditionExpressionOffset(child, offset, budget))
+		}
+	}
+	return clone
 }
 
 // synchronizeLogicalOps makes the legacy flat condition projection agree with
