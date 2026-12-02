@@ -35,6 +35,11 @@ func TestGeneratedCompoundBooleanTruth(t *testing.T) {
 					if len(parsed.Errors) != 0 || len(semantic.Errors) != 0 {
 						t.Fatalf("%s: %v / %v", query, parsed.Errors, semantic.Errors)
 					}
+					scopedQuery := "from(" + text + ") where(gate=yes)"
+					scoped, scopedSemantic := ExtractConditions(scopedQuery), AnalyzeQuery(scopedQuery)
+					if len(scoped.Errors) != 0 || len(scopedSemantic.Errors) != 0 || scoped.From == nil || scopedSemantic.From == nil {
+						t.Fatalf("%s: missing source selection: %v / %v", scopedQuery, scoped.Errors, scopedSemantic.Errors)
+					}
 					for mask := 0; mask < 8; mask++ {
 						a, b, c := mask&1 != 0, mask&2 != 0, mask&4 != 0
 						lhs, rhs := left.eval(a, b, c), right.eval(a, b, c)
@@ -48,6 +53,15 @@ func TestGeneratedCompoundBooleanTruth(t *testing.T) {
 						event := map[string]bool{"a": a, "b": b, "c": c}
 						if p, s := evalParsedTruth(t, parsed.Expression, parsed.Conditions, event), evalSemanticTruth(t, semantic.Expression, event); p != want || s != want {
 							t.Fatalf("%s event %03b: parsed=%v semantic=%v want=%v", query, mask, p, s, want)
+						}
+						if p, s := evalParsedTruth(t, scoped.From.Expression, scoped.From.Conditions, event), evalSemanticTruth(t, scopedSemantic.From.Expression, event); p != want || s != want {
+							t.Fatalf("%s source event %03b: parsed=%v semantic=%v want=%v", scopedQuery, mask, p, s, want)
+						}
+						for _, gate := range []bool{false, true} {
+							event["gate"] = gate
+							if p, s := evalParsedTruth(t, scoped.Expression, scoped.Conditions, event), evalSemanticTruth(t, scopedSemantic.Expression, event); p != (want && gate) || s != (want && gate) {
+								t.Fatalf("%s combined event %03b gate=%v: parsed=%v semantic=%v want=%v", scopedQuery, mask, gate, p, s, want && gate)
+							}
 						}
 					}
 				}
