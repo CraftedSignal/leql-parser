@@ -4,6 +4,9 @@ import "context"
 
 // SemanticQuery is the parser-owned semantic view of an LEQL query.
 type SemanticQuery struct {
+	// ExpressionIncomplete preserves extraction's source-structure marker.
+	// Flat conditions are best-effort and must not reconstruct an expression.
+	ExpressionIncomplete bool `json:"expression_incomplete,omitempty"`
 	// Loose preserves the trailing WHERE modifier, with scoped provenance on
 	// Conditions. It does not imply universal operator normalization.
 	Loose          bool                `json:"loose,omitempty"`
@@ -79,22 +82,25 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 	}
 	budget.reserveOutput(1)
 	semantic := &SemanticQuery{
-		Loose:          result.Loose,
-		Conditions:     cloneSemanticConditions(result.Conditions, budget),
-		GroupByFields:  cloneSemanticStrings(result.GroupByFields, budget),
-		ComputedFields: cloneSemanticStringMap(result.ComputedFields, budget),
-		Having:         cloneHavingPredicate(result.Having, budget),
-		Timeslice:      cloneTimeslice(result.Timeslice, budget),
-		Projections:    cloneProjections(result.Projections, budget),
-		Sort:           cloneSortSpecifications(result.Sort, budget),
-		LimitValues:    cloneSemanticStrings(result.LimitValues, budget),
-		Commands:       cloneSemanticStrings(result.Commands, budget),
-		Joins:          semanticJoinsFromParseJoins(result.Joins, budget),
-		Errors:         cloneSemanticStrings(result.Errors, budget),
+		Loose:                result.Loose,
+		ExpressionIncomplete: result.ExpressionIncomplete,
+		Conditions:           cloneSemanticConditions(result.Conditions, budget),
+		GroupByFields:        cloneSemanticStrings(result.GroupByFields, budget),
+		ComputedFields:       cloneSemanticStringMap(result.ComputedFields, budget),
+		Having:               cloneHavingPredicate(result.Having, budget),
+		Timeslice:            cloneTimeslice(result.Timeslice, budget),
+		Projections:          cloneProjections(result.Projections, budget),
+		Sort:                 cloneSortSpecifications(result.Sort, budget),
+		LimitValues:          cloneSemanticStrings(result.LimitValues, budget),
+		Commands:             cloneSemanticStrings(result.Commands, budget),
+		Joins:                semanticJoinsFromParseJoins(result.Joins, budget),
+		Errors:               cloneSemanticStrings(result.Errors, budget),
 	}
-	semantic.Expression = semanticExpressionFromParseExpression(result.Expression, semantic.Conditions, budget)
-	if semantic.Expression == nil {
-		semantic.Expression = semanticExpressionFromConditions(semantic.Conditions, budget)
+	if !result.ExpressionIncomplete {
+		semantic.Expression = semanticExpressionFromParseExpression(result.Expression, semantic.Conditions, budget)
+		if semantic.Expression == nil {
+			semantic.Expression = semanticExpressionFromConditions(semantic.Conditions, budget)
+		}
 	}
 	return semantic
 }

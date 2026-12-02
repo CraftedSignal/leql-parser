@@ -1,5 +1,19 @@
 # Condition representation updates
 
+## Damaged FROM/WHERE expressions
+
+Structurally damaged FROM/WHERE clauses and syntax damage that cannot be
+confidently assigned to a non-source clause retain best-effort flat conditions,
+but now set `ExpressionIncomplete` and omit the root `Expression` in extraction
+and analysis. Previously a missing Boolean operand could collapse to a smaller
+apparently complete expression. Consumers must not reconstruct Boolean meaning
+from the remaining conditions when `ExpressionIncomplete` is true. The flag is
+additive and omitted from JSON when no source or unattributed syntax damage is
+found. Root/inter-clause diagnostics conservatively withhold the expression;
+diagnostics confined to unrelated clauses do not. Continue inspecting
+`Errors` for all query validity decisions; the marker covers source-clause
+structure rather than every diagnostic.
+
 ## Unicode bare words
 
 Unquoted operands containing Unicode letters now tokenize like ASCII
