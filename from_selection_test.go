@@ -84,6 +84,27 @@ func TestFromSelectionIsSeparateAndCombinedViewRemainsCompatible(t *testing.T) {
 	}
 }
 
+func TestFromSelectionLogicalOpsMatchNegatedCombinedExpression(t *testing.T) {
+	for _, query := range []string{
+		`from(NOT (event_type=A OR event_type=B)) where(a=1)`,
+		`from(NOT ((event_type=A OR event_type=B) AND source=C)) where(a=1)`,
+		`from(event_type=A OR NOT (event_type=B OR source=C)) where(a=1)`,
+	} {
+		got := ExtractConditions(query)
+		if len(got.Errors) != 0 || got.From == nil {
+			t.Fatalf("query %q failed extraction: %+v", query, got)
+		}
+		if len(got.From.Conditions) > len(got.Conditions) {
+			t.Fatalf("query %q has inconsistent source/combined lengths: %+v", query, got)
+		}
+		for i, sourceCondition := range got.From.Conditions {
+			if sourceCondition.LogicalOp != got.Conditions[i].LogicalOp {
+				t.Errorf("query %q condition %d has source LogicalOp %q, combined LogicalOp %q", query, i, sourceCondition.LogicalOp, got.Conditions[i].LogicalOp)
+			}
+		}
+	}
+}
+
 func TestFromSelectionIsAbsentWithoutFromAndWithDamagedFrom(t *testing.T) {
 	if got := ExtractConditions(`where(status=200)`); got.From != nil {
 		t.Fatalf("invented FROM selection: %+v", got.From)

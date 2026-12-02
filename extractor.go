@@ -838,7 +838,14 @@ func cloneConditionExpressionOffset(expression *ConditionExpression, offset int,
 // remains the source of truth for nested grouping, which LogicalOp cannot
 // represent by itself.
 func (e *conditionExtractor) synchronizeLogicalOps() {
-	if e.expression == nil || len(e.conditions) == 0 {
+	synchronizeConditionLogicalOps(e.conditions, e.expression, e.budget)
+	if e.from != nil {
+		synchronizeConditionLogicalOps(e.from.Conditions, e.from.Expression, e.budget)
+	}
+}
+
+func synchronizeConditionLogicalOps(conditions []Condition, expression *ConditionExpression, budget *parseBudget) {
+	if expression == nil || len(conditions) == 0 {
 		return
 	}
 	type frame struct {
@@ -848,16 +855,16 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 	// Charge work for the temporary connector projection and initial traversal
 	// frame before allocating them. This is temporary memory, not returned output;
 	// additional stack entries are charged before each append below.
-	for range e.conditions {
-		e.budget.step()
+	for range conditions {
+		budget.step()
 	}
-	e.budget.step()
-	connectors := make([]string, len(e.conditions))
-	stack := []frame{{expression: e.expression, incoming: "AND"}}
+	budget.step()
+	connectors := make([]string, len(conditions))
+	stack := []frame{{expression: expression, incoming: "AND"}}
 	valid := true
 	nextCondition := 0
 	for len(stack) > 0 {
-		e.budget.step()
+		budget.step()
 		current := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		if current.expression == nil {
@@ -867,7 +874,7 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 		switch current.expression.Operator {
 		case BooleanCondition:
 			index := current.expression.ConditionIndex
-			if len(current.expression.Children) != 0 || index != nextCondition || index >= len(e.conditions) {
+			if len(current.expression.Children) != 0 || index != nextCondition || index >= len(conditions) {
 				valid = false
 				continue
 			}
@@ -888,7 +895,7 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 				continue
 			}
 			for index := len(children) - 1; index >= 0; index-- {
-				e.budget.step()
+				budget.step()
 				incoming := current.incoming
 				if index > 0 {
 					incoming = string(current.expression.Operator)
@@ -902,16 +909,16 @@ func (e *conditionExtractor) synchronizeLogicalOps() {
 	if !valid {
 		return
 	}
-	if nextCondition != len(e.conditions) {
+	if nextCondition != len(conditions) {
 		return
 	}
 	// Charge the complete mutation pass before changing any public condition.
 	// If work/cancellation limits abort, the existing projection remains intact.
-	for range e.conditions {
-		e.budget.step()
+	for range conditions {
+		budget.step()
 	}
-	for index := range e.conditions {
-		e.conditions[index].LogicalOp = connectors[index]
+	for index := range conditions {
+		conditions[index].LogicalOp = connectors[index]
 	}
 }
 
