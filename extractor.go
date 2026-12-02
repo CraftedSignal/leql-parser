@@ -611,6 +611,12 @@ func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 		if withField.FieldName() == nil {
 			return
 		}
+		query, ok := ctx.GetParent().(*QueryContext)
+		if !ok || !e.hasCalculateField(query.CalculateClause()) {
+			e.budget.reserveOutput(1)
+			e.errors = append(e.errors, "having field calculation requires calculate(function:key)")
+			return
+		}
 		function = leqlCalcFunctionWithFieldName(withField)
 		field = stripQuotes(withField.FieldName().GetText())
 	} else if simple := condition.CalcFunction(); simple != nil {
@@ -622,6 +628,20 @@ func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 	e.budget.reserveOutput(2)
 	rhs := scalarOperand(condition.Value(), e.budget)
 	e.having = &HavingPredicate{Function: function, Field: field, Operator: operator, RHS: &rhs}
+}
+
+func (e *conditionExtractor) hasCalculateField(ctx ICalculateClauseContext) bool {
+	e.budget.step()
+	if ctx == nil || e.computedFields["calculate"] == "" || ctx.CalcExpr() == nil {
+		return false
+	}
+	if withField := ctx.CalcExpr().CalcFunctionWithField(); withField != nil {
+		return withField.FieldName() != nil
+	}
+	if percentile := ctx.CalcExpr().PercentileFunction(); percentile != nil {
+		return percentile.FieldName() != nil
+	}
+	return false
 }
 
 // Recovery nodes can otherwise be mistaken for authored field or value text.

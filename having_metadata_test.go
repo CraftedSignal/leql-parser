@@ -59,6 +59,51 @@ func TestHavingPredicateSurvivesPublicProjections(t *testing.T) {
 	}
 }
 
+func TestHavingCalculationRequiresCalculateClause(t *testing.T) {
+	for _, query := range []string{`groupby(user) having(sum:duration>10)`, `where(status=200) groupby(user) having(unique:country>1)`} {
+		t.Run(query, func(t *testing.T) {
+			parsed := ExtractConditions(query)
+			if len(parsed.Errors) == 0 || parsed.Having != nil {
+				t.Errorf("extraction accepted a calculated having without calculate(): %+v", parsed)
+			}
+			analyzed := AnalyzeQuery(query)
+			if len(analyzed.Errors) == 0 || analyzed.Having != nil {
+				t.Errorf("analysis accepted a calculated having without calculate(): %+v", analyzed)
+			}
+		})
+	}
+	for _, query := range []string{
+		`groupby(user) calculate(count) having(sum:duration>10)`,
+		`groupby(user) calculate(sum:duration@ ) having(sum:duration>10)`,
+		`groupby(user) having(sum:duration>10) calculate(sum:duration)`,
+	} {
+		t.Run(query, func(t *testing.T) {
+			parsed, analyzed := ExtractConditions(query), AnalyzeQuery(query)
+			if len(parsed.Errors) == 0 || parsed.Having != nil {
+				t.Errorf("extraction accepted missing, malformed, or out-of-order calculate(): %+v", parsed)
+			}
+			if len(analyzed.Errors) == 0 || analyzed.Having != nil {
+				t.Errorf("analysis accepted missing, malformed, or out-of-order calculate(): %+v", analyzed)
+			}
+		})
+	}
+	for _, query := range []string{
+		`groupby(user) calculate(sum:duration) having(sum:duration>10)`,
+		// The docs require a fielded calculate() clause but do not clearly state
+		// that this parser should validate its function/key against HAVING.
+		`groupby(user) calculate(max:duration) having(sum:duration>10)`,
+		`groupby(user) calculate(sum:other) having(sum:duration>10)`,
+	} {
+		parsed, analyzed := ExtractConditions(query), AnalyzeQuery(query)
+		if len(parsed.Errors) != 0 || parsed.Having == nil {
+			t.Errorf("fielded calculate() order or best-effort mismatch metadata changed for %q: %+v", query, parsed)
+		}
+		if len(analyzed.Errors) != 0 || analyzed.Having == nil {
+			t.Errorf("analysis changed fielded calculate() behavior for %q: %+v", query, analyzed)
+		}
+	}
+}
+
 func TestHavingOperandFlagsAndLimits(t *testing.T) {
 	query := `where(status=200) groupby(user) having(count=/^error/i)`
 	for _, got := range []*HavingPredicate{ExtractConditions(query).Having, AnalyzeQuery(query).Having} {
