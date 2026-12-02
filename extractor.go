@@ -427,6 +427,9 @@ func (e *conditionExtractor) mergeClauseExpression(expression *ConditionExpressi
 // visitGroupbyClause handles the groupby(...) clause.
 func (e *conditionExtractor) visitGroupbyClause(ctx *GroupbyClauseContext) {
 	e.commands = append(e.commands, "groupby")
+	if ctx == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+		return
+	}
 	fields := ctx.AllFieldName()
 	if len(fields) > 5 {
 		e.errors = append(e.errors, "groupby supports at most 5 fields")
@@ -441,6 +444,9 @@ func (e *conditionExtractor) visitGroupbyClause(ctx *GroupbyClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitCalculateClause(ctx *CalculateClauseContext) {
 	e.commands = append(e.commands, "calculate")
+	if ctx == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
+		return
+	}
 	if expr := leqlCalculateExpression(ctx); expr != "" {
 		e.computedFields["calculate"] = expr
 	}
@@ -505,10 +511,7 @@ func leqlCalcFunctionWithFieldName(ctx ICalcFunctionWithFieldContext) string {
 //go:noinline
 func (e *conditionExtractor) visitTimesliceClause(ctx *TimesliceClauseContext) {
 	e.commands = append(e.commands, "timeslice")
-	if ctx == nil {
-		return
-	}
-	if e.hasRecoveryNode(ctx) {
+	if ctx == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
 		return
 	}
 	token, kind := ctx.NUMBER(), "count"
@@ -531,7 +534,7 @@ func (e *conditionExtractor) visitTimesliceClause(ctx *TimesliceClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitHavingClause(ctx *HavingClauseContext) {
 	e.commands = append(e.commands, "having")
-	if ctx == nil || ctx.HavingCondition() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
+	if ctx == nil || ctx.HavingCondition() == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
 		return
 	}
 	condition := ctx.HavingCondition()

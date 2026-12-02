@@ -161,9 +161,10 @@ function name, optional field, comparison operator, and typed right-hand operand
 It is not included in `Conditions` or `Expression`, which describe input-event
 filters. As with calculations, this records parsed syntax and does not establish
 that every accepted combination can be executed by a particular server.
-A HAVING clause with discarded lexer text, recovered syntax, or a missing
-delimiter retains its diagnostics but omits `Having`; independently intact
-clauses continue to extract normally.
+For `groupby`, `calculate`, `having`, and `timeslice`, discarded lexer text,
+recovered syntax, or a missing delimiter retains diagnostics but omits that
+clause's structured metadata. Independently intact clauses continue to
+extract normally.
 
 ### Groupby field limit
 

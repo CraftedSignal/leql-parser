@@ -27,7 +27,7 @@ type SortSpecification struct {
 //go:noinline
 func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 	e.commands = append(e.commands, "select")
-	if ctx == nil || ctx.SelectFieldList() == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
+	if ctx == nil || ctx.SelectFieldList() == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
 		return
 	}
 	if !e.validateSelectStructure(ctx) {
@@ -97,7 +97,7 @@ func (e *conditionExtractor) validateSelectStructure(ctx *SelectClauseContext) b
 //go:noinline
 func (e *conditionExtractor) visitSortClause(ctx *SortClauseContext) {
 	e.commands = append(e.commands, "sort")
-	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
+	if ctx == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
 		return
 	}
 	var specifications []SortSpecification
@@ -130,7 +130,7 @@ func (e *conditionExtractor) visitSortClause(ctx *SortClauseContext) {
 //go:noinline
 func (e *conditionExtractor) visitLimitClause(ctx *LimitClauseContext) {
 	e.commands = append(e.commands, "limit")
-	if ctx == nil || !authoredClauseDelimiters(ctx.LPAREN(), ctx.RPAREN()) || e.hasRecoveryNode(ctx) || e.hasLexicalDamage(ctx) {
+	if ctx == nil || !e.intactAuthoredClause(ctx, ctx.LPAREN(), ctx.RPAREN()) {
 		return
 	}
 	var values []string
@@ -166,6 +166,12 @@ func cloneSortSpecifications(values []SortSpecification, budget *parseBudget) []
 // Missing delimiters can produce an empty context without an ErrorNode.
 func authoredClauseDelimiters(open, close antlr.TerminalNode) bool {
 	return open != nil && close != nil && open.GetSymbol().GetTokenIndex() >= 0 && close.GetSymbol().GetTokenIndex() >= 0
+}
+
+// Every clause that publishes structured metadata must have authored
+// delimiters and an undamaged token stream, regardless of which API exposes it.
+func (e *conditionExtractor) intactAuthoredClause(ctx antlr.ParserRuleContext, open, close antlr.TerminalNode) bool {
+	return authoredClauseDelimiters(open, close) && !e.hasRecoveryNode(ctx) && !e.hasLexicalDamage(ctx)
 }
 
 // sourceSpan uses the same half-open Unicode code-point offsets as ANTLR input.
