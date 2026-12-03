@@ -93,3 +93,44 @@ func TestImplicitAdjacencyValidationUsesBudget(t *testing.T) {
 		})
 	}
 }
+
+// A malformed chain still has useful best-effort leaves. Validating each
+// boundary must fit a linear work allowance, independently of clause depth.
+func TestImplicitAdjacencyLongChainUsesLinearWork(t *testing.T) {
+	const terms = 256
+	for _, clause := range []string{"where", "from"} {
+		t.Run(clause, func(t *testing.T) {
+			query := clause + "(" + strings.Repeat(`"x"`, terms) + ")"
+			parser := NewLEQLParser(antlr.NewCommonTokenStream(NewLEQLLexer(antlr.NewInputStream(query)), antlr.TokenDefaultChannel))
+			tree := parser.Query()
+			nodes := 0
+			stack := []antlr.Tree{tree}
+			for len(stack) > 0 {
+				node := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				nodes++
+				stack = append(stack, node.GetChildren()...)
+			}
+			limits := defaultParseLimits()
+			limits.maxWork = 4 * nodes
+			budget, stop := newParseBudget(context.Background(), limits)
+			defer stop()
+			extractor := &conditionExtractor{budget: budget}
+			defer func() {
+				if value := recover(); value != nil {
+					t.Fatalf("validation exceeded linear allowance (%d nodes): %v", nodes, value)
+				}
+			}()
+			extractor.validateImplicitAdjacency(tree)
+			if len(extractor.errors) != terms-1 || !extractor.expressionIncomplete {
+				t.Fatalf("lost malformed boundaries: errors=%d incomplete=%v", len(extractor.errors), extractor.expressionIncomplete)
+			}
+			if clause == "from" && !extractor.sourceSyntaxDamage[tree.FromClause().(antlr.ParserRuleContext)] {
+				t.Fatal("lost FROM damage ownership")
+			}
+			if clause == "where" && len(extractor.sourceSyntaxDamage) != 0 {
+				t.Fatal("WHERE damage was attributed to FROM")
+			}
+		})
+	}
+}

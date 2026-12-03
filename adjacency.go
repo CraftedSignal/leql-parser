@@ -12,10 +12,18 @@ import (
 // implicit conjunction. ANTLR token offsets count original Unicode code points;
 // only skipped whitespace can separate two intact expression spans.
 func (e *conditionExtractor) validateImplicitAdjacency(tree antlr.ParseTree) {
-	stack := []antlr.Tree{tree}
+	type entry struct {
+		node antlr.Tree
+		from *FromClauseContext
+	}
+	stack := []entry{{node: tree}}
 	for len(stack) > 0 {
 		e.budget.step()
-		node := stack[len(stack)-1]
+		current := stack[len(stack)-1]
+		node := current.node
+		if from, ok := node.(*FromClauseContext); ok {
+			current.from = from
+		}
 		stack = stack[:len(stack)-1]
 		if implicit, ok := node.(*ImplicitAndExprContext); ok {
 			expressions := implicit.AllExpression()
@@ -27,20 +35,18 @@ func (e *conditionExtractor) validateImplicitAdjacency(tree antlr.ParseTree) {
 					e.expressionIncomplete = true
 					// Clause ownership also prevents an invalid FROM selection
 					// from being exposed as an authoritative independent tree.
-					for parent := implicit.GetParent(); parent != nil; parent = parent.GetParent() {
-						e.budget.step()
-						switch clause := parent.(type) {
-						case *FromClauseContext:
-							if e.sourceSyntaxDamage == nil {
-								e.sourceSyntaxDamage = make(map[antlr.ParserRuleContext]bool)
-							}
-							e.sourceSyntaxDamage[clause] = true
+					if current.from != nil {
+						if e.sourceSyntaxDamage == nil {
+							e.sourceSyntaxDamage = make(map[antlr.ParserRuleContext]bool)
 						}
+						e.sourceSyntaxDamage[current.from] = true
 					}
 				}
 			}
 		}
-		stack = append(stack, node.GetChildren()...)
+		for _, child := range node.GetChildren() {
+			stack = append(stack, entry{node: child, from: current.from})
+		}
 	}
 }
 
