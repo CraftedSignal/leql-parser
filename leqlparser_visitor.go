@@ -31,6 +31,9 @@ type LEQLParserVisitor interface {
 	// Visit a parse tree produced by LEQLParser#conditionExpr.
 	VisitConditionExpr(ctx *ConditionExprContext) interface{}
 
+	// Visit a parse tree produced by LEQLParser#prefixHyphenExpr.
+	VisitPrefixHyphenExpr(ctx *PrefixHyphenExprContext) interface{}
+
 	// Visit a parse tree produced by LEQLParser#orExpr.
 	VisitOrExpr(ctx *OrExprContext) interface{}
 
@@ -150,6 +153,12 @@ type LEQLParserVisitor interface {
 
 	// Visit a parse tree produced by LEQLParser#escapedKeyword.
 	VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{}
+
+	// Visit a parse tree produced by LEQLParser#negativeBareKeyword.
+	VisitNegativeBareKeyword(ctx *NegativeBareKeywordContext) interface{}
+
+	// Visit a parse tree produced by LEQLParser#leadingHyphenKeyword.
+	VisitLeadingHyphenKeyword(ctx *LeadingHyphenKeywordContext) interface{}
 
 	// Visit a parse tree produced by LEQLParser#regexPattern.
 	VisitRegexPattern(ctx *RegexPatternContext) interface{}

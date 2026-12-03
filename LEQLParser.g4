@@ -23,7 +23,7 @@ selectFieldList
     ;
 
 selectField
-    : fieldName (IDENTIFIER IDENTIFIER)?
+    : fieldName (IDENTIFIER (IDENTIFIER | LEADING_HYPHEN_BARE | NEGATIVE_BARE))?
     ;
 
 // WHERE clause: where(condition) or where(condition, loose)
@@ -38,6 +38,7 @@ expression
     : LPAREN expression RPAREN                          # parenExpr
     | WHERE LPAREN expression RPAREN                    # nestedWhereExpr
     | NOT expression                                    # notExpr
+    | HYPHEN expression                                 # prefixHyphenExpr
     | expression AND expression                         # andExpr
     | expression expression                             # implicitAndExpr
     | expression OR expression                          # orExpr
@@ -73,7 +74,7 @@ condition
     | allFieldList stringOp value                        # allFieldsStringCondition
     | allFieldList listStringOp valueList                # allFieldsListStringCondition
     | allFieldList (comparisonOp | bangOrderingOp) nocaseValue              # allFieldsNocaseCondition
-    | (IDENTIFIER | KEY_EXISTS)                         # fieldExistsCondition
+    | (IDENTIFIER | KEY_EXISTS | NEGATIVE_BARE)         # fieldExistsCondition
     | NUMBER                                            # numberKeywordCondition
     | VARIABLE                                          # variableCondition
     ;
@@ -85,6 +86,8 @@ keywordSearch
     | TRIPLE_DOUBLE_STRING                             # tripleDoubleQuotedKeyword
     | TRIPLE_SINGLE_STRING                             # tripleSingleQuotedKeyword
     | ESCAPED_BARE_VALUE                                # escapedKeyword
+    | NEGATIVE_BARE                                     # negativeBareKeyword
+    | LEADING_HYPHEN_BARE                              # leadingHyphenKeyword
     ;
 
 // Regex search: /pattern/ or /pattern/flags
@@ -106,6 +109,8 @@ allFieldList
 // Keywords that might also appear as field names are listed explicitly
 fieldName
     : IDENTIFIER
+    | LEADING_HYPHEN_BARE
+    | NEGATIVE_BARE
     | NUMBER
     | DOUBLE_STRING
     | SINGLE_STRING
@@ -156,6 +161,8 @@ listStringOp
 // Values
 value
     : ESCAPED_BARE_VALUE
+    | NEGATIVE_BARE
+    | LEADING_HYPHEN_BARE
     | DOUBLE_STRING
     | SINGLE_STRING
     | TRIPLE_SINGLE_STRING
@@ -237,7 +244,7 @@ sortClause
     ;
 
 sortSpec
-    : sortDirection (HASH IDENTIFIER | IDENTIFIER)?
+    : sortDirection (HASH (IDENTIFIER | LEADING_HYPHEN_BARE | NEGATIVE_BARE) | (IDENTIFIER | LEADING_HYPHEN_BARE | NEGATIVE_BARE))?
     ;
 
 sortDirection

@@ -347,6 +347,8 @@ func (e *conditionExtractor) visit(tree antlr.ParseTree) {
 		e.visitOrExpr(ctx)
 	case *NotExprContext:
 		e.visitNotExpr(ctx)
+	case *PrefixHyphenExprContext:
+		e.visitPrefixHyphenExpr(ctx)
 	case *ParenExprContext:
 		e.visitParenExpr(ctx)
 	case *NestedWhereExprContext:
@@ -739,6 +741,15 @@ func (e *conditionExtractor) visitNotExpr(ctx *NotExprContext) {
 	e.negated = prevNegated
 }
 
+func (e *conditionExtractor) visitPrefixHyphenExpr(ctx *PrefixHyphenExprContext) {
+	prevNegated := e.negated
+	e.negated = !e.negated
+	if ctx.Expression() != nil {
+		e.visit(ctx.Expression().(antlr.ParseTree))
+	}
+	e.negated = prevNegated
+}
+
 func (e *conditionExtractor) buildExpression(tree antlr.ParseTree) *ConditionExpression {
 	if tree == nil {
 		return nil
@@ -764,6 +775,14 @@ func (e *conditionExtractor) buildExpression(tree antlr.ParseTree) *ConditionExp
 		}
 		e.negated = prevNegated
 		return invertExpression(child)
+	case *PrefixHyphenExprContext:
+		if ctx.Expression() != nil {
+			prevNegated := e.negated
+			e.negated = !e.negated
+			child := e.buildExpression(ctx.Expression().(antlr.ParseTree))
+			e.negated = prevNegated
+			return invertExpression(child)
+		}
 	case *ParenExprContext:
 		if ctx.Expression() != nil {
 			return e.buildExpression(ctx.Expression().(antlr.ParseTree))
@@ -1016,6 +1035,15 @@ func (e *conditionExtractor) visitKeywordExpr(ctx *KeywordExprContext) {
 			e.addCondition("", "keyword", stripTripleQuotes(kw.TRIPLE_SINGLE_STRING().GetText()))
 		case *EscapedKeywordContext:
 			e.addCondition("", "keyword", decodeEscapedBareValue(kw.GetText(), e.budget))
+		case *NegativeBareKeywordContext:
+			name := kw.GetText()
+			if e.isKnownField(name) {
+				e.addCondition(name, "exists", "")
+			} else {
+				e.addCondition("", "keyword", name)
+			}
+		case *LeadingHyphenKeywordContext:
+			e.addCondition("", "keyword", kw.GetText())
 		}
 	}
 }
@@ -1298,6 +1326,15 @@ func (e *conditionExtractor) visitAllFieldsNocaseCondition(ctx *AllFieldsNocaseC
 func (e *conditionExtractor) visitFieldExistsCondition(ctx *FieldExistsConditionContext) {
 	if explicit := ctx.KEY_EXISTS(); explicit != nil {
 		e.addCondition(strings.TrimSuffix(explicit.GetText(), "/"), "exists", "")
+		return
+	}
+	if negative := ctx.NEGATIVE_BARE(); negative != nil {
+		name := negative.GetText()
+		if e.isKnownField(name) {
+			e.addCondition(name, "exists", "")
+		} else {
+			e.addCondition("", "keyword", name)
+		}
 		return
 	}
 	if ctx.IDENTIFIER() == nil {

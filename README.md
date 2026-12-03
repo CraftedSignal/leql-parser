@@ -46,6 +46,22 @@ This remains a structural marker rather than a general query-validity check.
 Always inspect `Errors`; a false marker is not a validity guarantee. Cancellation and resource rejection still return failure
 without partial conditions or expressions.
 
+### Prefix hyphen negation
+
+Rapid7 InsightOps documents a leading hyphen before an expression, string,
+key-value pair, regex, or IP predicate as negation. A hyphen immediately before
+a scalar number remains part of that number; an IPv4 dotted term is treated as
+an IP expression. This parser accepts the expression form
+as unary negation: `where(-user=admin)`, `where(-error)`, and
+`where(-/error/i)` preserve the same condition shape as `NOT` with its negated
+polarity. Negation applies to the complete following expression, including a
+parenthesized group.
+
+The operator is recognized in expression position. Hyphens in values remain
+literal, so `group CONTAINS -job-admins`, `status=-5`, and
+`args=--no-sandbox` retain their RHS text. Quote a field whose name starts
+with a hyphen, for example `where("-user"=admin)`.
+
 ## Scoped known-field parsing
 
 Bare words keep keyword-search meaning by default, including dotted words such

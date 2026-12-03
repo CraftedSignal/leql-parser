@@ -196,8 +196,17 @@ func preflight(query string, b *parseBudget, charge bool, listener *errorListene
 			case token.GetTokenType() == LEQLLexerESCAPED_BARE_VALUE:
 				kind = "escaped bare operand"
 				if start := token.GetStart(); start > 0 {
+					previousIsPrefixHyphen := false
+					if token.GetTokenIndex() > 0 {
+						previous := stream.Get(token.GetTokenIndex() - 1)
+						previousIsPrefixHyphen = previous.GetTokenType() == LEQLLexerHYPHEN && previous.GetStop()+1 == start
+					}
 					switch input.GetText(start-1, start-1) {
 					case " ", "\t", "\r", "\n", "(", "[", ",", "=", "<", ">", "!", "~":
+					case "-":
+						if !previousIsPrefixHyphen {
+							listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter before "+kind, nil)
+						}
 					default:
 						listener.SyntaxError(lexer, token, token.GetLine(), token.GetColumn(), "expected delimiter before "+kind, nil)
 					}

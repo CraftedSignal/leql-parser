@@ -68,6 +68,12 @@ func (s *BaseLEQLParserListener) EnterConditionExpr(ctx *ConditionExprContext) {
 // ExitConditionExpr is called when production conditionExpr is exited.
 func (s *BaseLEQLParserListener) ExitConditionExpr(ctx *ConditionExprContext) {}
 
+// EnterPrefixHyphenExpr is called when production prefixHyphenExpr is entered.
+func (s *BaseLEQLParserListener) EnterPrefixHyphenExpr(ctx *PrefixHyphenExprContext) {}
+
+// ExitPrefixHyphenExpr is called when production prefixHyphenExpr is exited.
+func (s *BaseLEQLParserListener) ExitPrefixHyphenExpr(ctx *PrefixHyphenExprContext) {}
+
 // EnterOrExpr is called when production orExpr is entered.
 func (s *BaseLEQLParserListener) EnterOrExpr(ctx *OrExprContext) {}
 
@@ -333,6 +339,18 @@ func (s *BaseLEQLParserListener) EnterEscapedKeyword(ctx *EscapedKeywordContext)
 
 // ExitEscapedKeyword is called when production escapedKeyword is exited.
 func (s *BaseLEQLParserListener) ExitEscapedKeyword(ctx *EscapedKeywordContext) {}
+
+// EnterNegativeBareKeyword is called when production negativeBareKeyword is entered.
+func (s *BaseLEQLParserListener) EnterNegativeBareKeyword(ctx *NegativeBareKeywordContext) {}
+
+// ExitNegativeBareKeyword is called when production negativeBareKeyword is exited.
+func (s *BaseLEQLParserListener) ExitNegativeBareKeyword(ctx *NegativeBareKeywordContext) {}
+
+// EnterLeadingHyphenKeyword is called when production leadingHyphenKeyword is entered.
+func (s *BaseLEQLParserListener) EnterLeadingHyphenKeyword(ctx *LeadingHyphenKeywordContext) {}
+
+// ExitLeadingHyphenKeyword is called when production leadingHyphenKeyword is exited.
+func (s *BaseLEQLParserListener) ExitLeadingHyphenKeyword(ctx *LeadingHyphenKeywordContext) {}
 
 // EnterRegexPattern is called when production regexPattern is entered.
 func (s *BaseLEQLParserListener) EnterRegexPattern(ctx *RegexPatternContext) {}

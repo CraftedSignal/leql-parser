@@ -3,6 +3,8 @@ package leql
 import (
 	"context"
 	"strings"
+
+	"github.com/antlr4-go/antlr/v4"
 )
 
 // Options supplies trusted schema knowledge for otherwise ambiguous bare words.
@@ -103,7 +105,18 @@ func (e *conditionExtractor) knownRegexPair(leftTerm, rightTerm IExpressionConte
 		return "", nil, false
 	}
 	bare, ok := left.Condition().(*FieldExistsConditionContext)
-	if !ok || bare.IDENTIFIER() == nil {
+	if !ok {
+		return "", nil, false
+	}
+	var name string
+	var token antlr.Token
+	if identifier := bare.IDENTIFIER(); identifier != nil {
+		name = identifier.GetText()
+		token = identifier.GetSymbol()
+	} else if negative := bare.NEGATIVE_BARE(); negative != nil {
+		name = negative.GetText()
+		token = negative.GetSymbol()
+	} else {
 		return "", nil, false
 	}
 	right, ok := rightTerm.(*RegexExprContext)
@@ -114,10 +127,9 @@ func (e *conditionExtractor) knownRegexPair(leftTerm, rightTerm IExpressionConte
 	if !ok || literal.REGEX() == nil {
 		return "", nil, false
 	}
-	if bare.IDENTIFIER().GetSymbol().GetTokenIndex()+1 != literal.REGEX().GetSymbol().GetTokenIndex() {
+	if token.GetTokenIndex()+1 != literal.REGEX().GetSymbol().GetTokenIndex() {
 		return "", nil, false
 	}
-	name := bare.IDENTIFIER().GetText()
 	if !e.isKnownField(name) {
 		return "", nil, false
 	}

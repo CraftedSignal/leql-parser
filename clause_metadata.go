@@ -47,6 +47,17 @@ func (e *conditionExtractor) visitSelectClause(ctx *SelectClauseContext) {
 				return
 			}
 			alias = identifiers[1].GetText()
+		} else if len(identifiers) == 1 {
+			if !strings.EqualFold(identifiers[0].GetText(), "as") {
+				return
+			}
+			if field.LEADING_HYPHEN_BARE() != nil {
+				alias = field.LEADING_HYPHEN_BARE().GetText()
+			} else if field.NEGATIVE_BARE() != nil {
+				alias = field.NEGATIVE_BARE().GetText()
+			} else {
+				return
+			}
 		} else if len(identifiers) != 0 {
 			return
 		}
@@ -82,7 +93,7 @@ func (e *conditionExtractor) validateSelectStructure(ctx *SelectClauseContext) b
 	for _, field := range ctx.SelectFieldList().AllSelectField() {
 		e.budget.step()
 		name := field.FieldName()
-		if name == nil || name.IDENTIFIER() == nil {
+		if name == nil || (name.IDENTIFIER() == nil && name.LEADING_HYPHEN_BARE() == nil && name.NEGATIVE_BARE() == nil) {
 			continue
 		}
 		source := name.GetText()
@@ -115,6 +126,12 @@ func (e *conditionExtractor) visitSortClause(ctx *SortClauseContext) {
 		target := ""
 		if spec.IDENTIFIER() != nil {
 			target = spec.IDENTIFIER().GetText()
+		} else if spec.LEADING_HYPHEN_BARE() != nil {
+			target = spec.LEADING_HYPHEN_BARE().GetText()
+		} else if spec.NEGATIVE_BARE() != nil {
+			target = spec.NEGATIVE_BARE().GetText()
+		}
+		if target != "" {
 			if spec.HASH() != nil {
 				target = "#" + target
 			}
