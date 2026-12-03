@@ -1,5 +1,13 @@
 # Condition representation updates
 
+## Variable reference scope
+
+Unquoted variable references outside `where()` now add an `Errors` entry. For
+example, `from(source=${log_name})` and `having(count>${limit})` were previously
+accepted without a diagnostic. Best-effort conditions, expression structure,
+and clause metadata remain available; callers should inspect `Errors` before
+using the result. Quoted placeholder text is unaffected.
+
 ## Prefix hyphen negation
 
 An unquoted hyphen in expression position is now parsed as unary negation. For
