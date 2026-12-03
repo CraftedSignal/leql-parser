@@ -157,7 +157,7 @@ func TestClauseMetadataCancellation(t *testing.T) {
 }
 
 func TestClauseMetadataBudget(t *testing.T) {
-	for _, query := range []string{`select(a,b,c)`, `sort(asc,desc,asc#key)`, `limit(1,2,3)`} {
+	for _, query := range []string{`select(a,b,c) where(x=1)`, `sort(asc,desc,asc#key)`, `limit(1,2,3)`} {
 		limits := defaultParseLimits()
 		limits.maxOutputItems = 2
 		r := extractConditionsContext(context.Background(), query, limits)
@@ -189,9 +189,9 @@ func TestClauseMetadataBudget(t *testing.T) {
 }
 
 func TestClauseMetadataSemanticBudget(t *testing.T) {
-	for _, query := range []string{`select(a,b,c)`, `sort(asc,desc,asc#key)`, `limit(1,2,3)`} {
+	for _, query := range []string{`select(a) where(x=1)`, `sort(asc,desc,asc#key)`, `limit(1,2,3)`} {
 		limits := defaultParseLimits()
-		limits.maxOutputItems = 3
+		limits.maxOutputItems = 5
 		extracted := extractConditionsContext(context.Background(), query, limits)
 		if len(extracted.Errors) != 0 {
 			t.Fatalf("unexpected extraction failure: %s %+v", query, extracted)

@@ -43,6 +43,46 @@ func TestSelectStructuralValidationPublicAPIs(t *testing.T) {
 	}
 }
 
+func TestSelectRequiresWhereButPreservesProjectionPublicAPIs(t *testing.T) {
+	for name, result := range clausePublicResults(`select(hostname as host) limit(5)`) {
+		data, err := json.Marshal(result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Errors      []string
+			Projections []Projection
+			LimitValues []string `json:"limit_values"`
+		}
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(got.Errors, " "), "where") {
+			t.Errorf("%s: missing SELECT scope diagnostic: %s", name, data)
+		}
+		if !reflect.DeepEqual(got.Projections, []Projection{{Field: "hostname", Source: "hostname", Alias: "host"}}) {
+			t.Errorf("%s: best-effort projection was lost: %s", name, data)
+		}
+		if !reflect.DeepEqual(got.LimitValues, []string{"5"}) {
+			t.Errorf("%s: independent limit metadata was lost: %s", name, data)
+		}
+	}
+
+	for name, result := range clausePublicResults(`select(hostname) where(status=200)`) {
+		data, err := json.Marshal(result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct{ Errors []string }
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Errors) != 0 {
+			t.Errorf("%s: SELECT with WHERE was rejected: %s", name, data)
+		}
+	}
+}
+
 func TestSelectLiteralSourceIdentity(t *testing.T) {
 	query := `select("a.*" as quoted, 'raw*key' AS literal, a.field* as embedded, a.b as nested) where(x=1) sort(desc#key) limit(5)`
 	want := []Projection{{Field: "a.*", Source: `"a.*"`, Alias: "quoted"}, {Field: "raw*key", Source: `'raw*key'`, Alias: "literal"}, {Field: "a.field*", Source: "a.field*", Alias: "embedded"}, {Field: "a.b", Source: "a.b", Alias: "nested"}}

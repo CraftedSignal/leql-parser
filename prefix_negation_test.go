@@ -222,11 +222,11 @@ func TestPrefixHyphenPreservesClauseFieldAndAliasLiterals(t *testing.T) {
 	if len(grouped.Errors) != 0 || len(grouped.GroupByFields) != 1 || grouped.GroupByFields[0] != "-field" {
 		t.Errorf("hyphen-prefixed groupby field was not preserved: %+v", grouped)
 	}
-	selected := ExtractConditions(`select(-field)`)
+	selected := ExtractConditions(`select(-field) where(x=1)`)
 	if len(selected.Errors) != 0 || len(selected.Projections) != 1 || selected.Projections[0].Field != "-field" {
 		t.Errorf("hyphen-prefixed select field was not preserved: %+v", selected)
 	}
-	aliased := ExtractConditions(`select(foo AS -alias)`)
+	aliased := ExtractConditions(`select(foo AS -alias) where(x=1)`)
 	if len(aliased.Errors) != 0 || len(aliased.Projections) != 1 || aliased.Projections[0].Alias != "-alias" {
 		t.Errorf("hyphen-prefixed alias was not preserved: %+v", aliased)
 	}
@@ -238,8 +238,8 @@ func TestPrefixHyphenPreservesNegativeBareClauseArguments(t *testing.T) {
 		`calculate(sum:-field)`, `calculate(sum:-5mb)`, `calculate(percentile(90):-5mb)`,
 		`calculate(sum:-5mb) having(sum:-5mb>1)`, `calculate(percentile(90):-5mb) having(percentile(90):-5mb>1)`, `where(ALL(a,-5mb)=x)`,
 		`where(a,-5mb=x)`, `where(value=-5mb)`, `where(value IN [-5mb])`, `where(-5mb=x)`,
-		`groupby(-5mb)`, `select(-5mb)`, `select(foo AS -5mb)`, `select(foo AS --5)`,
-		`groupby(-1.2.3)`, `groupby(-1.2.3.4)`, `select(foo AS -2024-01-01)`,
+		`groupby(-5mb)`, `select(-5mb) where(x=1)`, `select(foo AS -5mb) where(x=1)`, `select(foo AS --5) where(x=1)`,
+		`groupby(-1.2.3)`, `groupby(-1.2.3.4)`, `select(foo AS -2024-01-01) where(x=1)`,
 	} {
 		result := ExtractConditions(query)
 		if len(result.Errors) != 0 {
@@ -258,8 +258,8 @@ func TestPrefixHyphenPreservesNegativeBareClauseArguments(t *testing.T) {
 		}
 	}
 	for query, want := range map[string]string{
-		`select(foo AS -5mb)`: `-5mb`,
-		`select(foo AS --5)`:  `--5`,
+		`select(foo AS -5mb) where(x=1)`: `-5mb`,
+		`select(foo AS --5) where(x=1)`:  `--5`,
 	} {
 		result := ExtractConditions(query)
 		if len(result.Errors) != 0 || len(result.Projections) != 1 || result.Projections[0].Alias != want {
@@ -270,13 +270,13 @@ func TestPrefixHyphenPreservesNegativeBareClauseArguments(t *testing.T) {
 	if len(allFields.Errors) != 0 || len(allFields.Conditions) != 2 || allFields.Conditions[1].Field != "-5mb" {
 		t.Errorf("negative bare ALL field was not retained: %+v", allFields)
 	}
-	for _, query := range []string{`select(-foo.*)`, `select(-foo.*.bar)`} {
+	for _, query := range []string{`select(-foo.*) where(x=1)`, `select(-foo.*.bar) where(x=1)`} {
 		result := ExtractConditions(query)
 		if len(result.Errors) == 0 {
 			t.Errorf("unquoted wildcard should still be rejected in %q: %+v", query, result)
 		}
 	}
-	quoted := ExtractConditions(`select("-foo.*")`)
+	quoted := ExtractConditions(`select("-foo.*") where(x=1)`)
 	if len(quoted.Errors) != 0 || len(quoted.Projections) != 1 {
 		t.Errorf("quoted wildcard handling changed: %+v", quoted)
 	}
