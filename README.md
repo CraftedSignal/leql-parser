@@ -176,6 +176,8 @@ Rapid7's documented `where(path=C:\\Windows)` form is accepted alongside
 whitespace or another backslash. Escaped delimiters remain part of the value,
 including inside lists and wrappers. Separate neighboring expressions with
 unescaped whitespace; glued regexes, quotes or groups are reported as errors.
+The documented bare-name regex shorthand (`obj.field1/pattern/`) is an
+exception; a comparison value followed by a regex (`a=foo/bar/`) is not.
 Their typed RHS is `OperandString`, not a
 field reference, number, regex or CIDR. The generated lexer token retains the
 authored escaped text; extracted values contain the decoded string, following
