@@ -122,11 +122,11 @@ func TestUnicodeIdentifierTokenPreservesTextAndRuneOffsets(t *testing.T) {
 	t.Fatal("Unicode identifier token not found")
 }
 
-func TestUnicodeBareWordKeepsExistingAdjacentPhraseBoundary(t *testing.T) {
+func TestUnicodeBareWordRejectsAdjacentPhraseButKeepsBestEffort(t *testing.T) {
 	for _, query := range []string{`where(path=foo"tail")`, `where(path=café"tail")`} {
 		parsed, semantic := ExtractConditions(query), AnalyzeQuery(query)
-		if len(parsed.Errors)+len(semantic.Errors) != 0 || len(parsed.Conditions) != 2 || len(semantic.Conditions) != 2 {
-			t.Fatalf("bare word changed existing adjacent phrase boundary: parsed=%+v semantic=%+v", parsed, semantic)
+		if len(parsed.Errors) == 0 || len(semantic.Errors) == 0 || !parsed.ExpressionIncomplete || !semantic.ExpressionIncomplete || parsed.Expression != nil || semantic.Expression != nil || len(parsed.Conditions) != 2 || len(semantic.Conditions) != 2 {
+			t.Fatalf("bare word adjacency must be incomplete: parsed=%+v semantic=%+v", parsed, semantic)
 		}
 		if parsed.Conditions[0].Field != "path" || parsed.Conditions[0].Value == "" || parsed.Conditions[1].Operator != "keyword" || parsed.Conditions[1].Value != "tail" {
 			t.Fatalf("adjacent phrase was reinterpreted: %+v", parsed.Conditions)

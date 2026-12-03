@@ -284,6 +284,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		currentLogicalOp:   "AND",
 	}
 	extractor.expressionIncomplete = parserErrors.unattributedSyntaxDamage || extractor.hasUnattributedLexicalDamage(tree)
+	extractor.validateImplicitAdjacency(tree)
 	extractor.validateRegexLiteralUses(tree)
 	extractor.validateVariableScopes(tree, false)
 	extractor.visit(tree)
