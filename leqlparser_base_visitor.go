@@ -39,6 +39,10 @@ func (v *BaseLEQLParserVisitor) VisitConditionExpr(ctx *ConditionExprContext) in
 	return v.VisitChildren(ctx)
 }
 
+func (v *BaseLEQLParserVisitor) VisitPrefixHyphenExpr(ctx *PrefixHyphenExprContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
 func (v *BaseLEQLParserVisitor) VisitOrExpr(ctx *OrExprContext) interface{} {
 	return v.VisitChildren(ctx)
 }
@@ -196,6 +200,14 @@ func (v *BaseLEQLParserVisitor) VisitTripleSingleQuotedKeyword(ctx *TripleSingle
 }
 
 func (v *BaseLEQLParserVisitor) VisitEscapedKeyword(ctx *EscapedKeywordContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
+func (v *BaseLEQLParserVisitor) VisitNegativeBareKeyword(ctx *NegativeBareKeywordContext) interface{} {
+	return v.VisitChildren(ctx)
+}
+
+func (v *BaseLEQLParserVisitor) VisitLeadingHyphenKeyword(ctx *LeadingHyphenKeywordContext) interface{} {
 	return v.VisitChildren(ctx)
 }
 

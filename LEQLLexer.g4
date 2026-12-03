@@ -1,5 +1,11 @@
 lexer grammar LEQLLexer;
 
+@structmembers {
+	previousTokenType int
+	previousTokenStop int
+	parenExpressionStack []bool
+}
+
 // Clauses (case-insensitive)
 SELECT      : [Ss][Ee][Ll][Ee][Cc][Tt] ;
 WHERE       : [Ww][Hh][Ee][Rr][Ee] ;
@@ -102,7 +108,7 @@ DOUBLE_STRING         : '"' ( ~["\\\r\n] | '\\' . )* '"' ;
 SINGLE_STRING         : '\'' ( ~['\\\r\n] | '\\' . )* '\'' ;
 
 // Numbers (integer, float, scientific notation)
-NUMBER      : [+-]? DIGIT+ ('.' DIGIT+)? ([eE] [+-]? DIGIT+)? ;
+NUMBER      : {!(p.GetInputStream().LA(1) == '-' && p.prefixHyphenPosition())}? [+-]? DIGIT+ ('.' DIGIT+)? ([eE] [+-]? DIGIT+)? ;
 fragment DIGIT : [0-9] ;
 
 // Time units for timeslice (e.g., 30m, 1h, 7d)
@@ -113,10 +119,10 @@ VARIABLE    : '${' (LETTER | DIGIT | '_')+ '}' ;
 
 // Identifiers: field names, including dotted paths (a.b.c) and wildcard (a.*)
 // Also allows hyphens in field names and # prefix for log set references
-// A leading digit or hyphen keeps bare values such as 10MB, 2023-01-01,
-// 192.168.1.1 and -job-admins whole; NUMBER, TIME_UNIT and IP_CIDR still win
+// A leading digit keeps bare values such as 10MB, 2023-01-01 and
+// 192.168.1.1 whole; NUMBER, TIME_UNIT and IP_CIDR still win
 // when they match the same text.
-IDENTIFIER  : '-'* (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '#') (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-')* ('.' (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-' | '*')+)* ;
+IDENTIFIER  : (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '#') (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-')* ('.' (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-' | '*')+)* ;
 fragment LETTER : [a-zA-Z] ;
 fragment IDENTIFIER_LETTER : LETTER | [\p{L}] ;
 fragment UNICODE_MARK : [\p{M}] ;
@@ -127,7 +133,7 @@ WS          : [ \t\r\n]+ -> skip ;
 // At least one escaped special character is required, so ordinary field paths,
 // function colons, CIDR and regex tokens keep their existing lexical meaning.
 // A drive colon may precede an escaped backslash: C:\\Windows.
-ESCAPED_BARE_VALUE : BARE_VALUE_CHAR* BARE_ESCAPE (BARE_VALUE_CHAR | BARE_ESCAPE)* ;
+ESCAPED_BARE_VALUE : {!p.prefixHyphenPosition()}? BARE_VALUE_CHAR* BARE_ESCAPE (BARE_VALUE_CHAR | BARE_ESCAPE)* ;
 fragment BARE_VALUE_CHAR : [a-zA-Z0-9_:.$#@%\-\u0080-\u{10FFFF}] ;
 fragment BARE_ESCAPE : '\\' ~[a-zA-Z0-9\r\n] ;
 
@@ -143,3 +149,12 @@ UNTERMINATED_TRIPLE_DOUBLE_STRING
 UNTERMINATED_TRIPLE_SINGLE_STRING
     : '\'\'\'' ({!p.tripleSingleCloseAhead()}? .)* EOF
     ;
+
+// Appended to preserve the public token numbers above. At expression
+// boundaries this is unary negation; value rules also accept it literally.
+HYPHEN : {p.prefixHyphenPosition()}? '-' ;
+// Negative numeric-looking bare terms such as -5MB remain one literal.
+NEGATIVE_BARE : {!p.prefixHyphenPosition()}? '-' DIGIT+ ('.' DIGIT+ | '-' DIGIT+)* ([a-zA-Z] [a-zA-Z0-9_-]*)? ('/' DIGIT+)? ;
+// Preserve hyphen-prefixed bare RHS values, including reserved words and
+// repeated leading hyphens. The unary rule wins only at expression starts.
+LEADING_HYPHEN_BARE : {!p.prefixHyphenPosition()}? '-'+ (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '#') (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-')* ('.' (IDENTIFIER_LETTER UNICODE_MARK* | DIGIT | '_' | '-' | '*')+)* ;

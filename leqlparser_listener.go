@@ -31,6 +31,9 @@ type LEQLParserListener interface {
 	// EnterConditionExpr is called when entering the conditionExpr production.
 	EnterConditionExpr(c *ConditionExprContext)
 
+	// EnterPrefixHyphenExpr is called when entering the prefixHyphenExpr production.
+	EnterPrefixHyphenExpr(c *PrefixHyphenExprContext)
+
 	// EnterOrExpr is called when entering the orExpr production.
 	EnterOrExpr(c *OrExprContext)
 
@@ -151,6 +154,12 @@ type LEQLParserListener interface {
 	// EnterEscapedKeyword is called when entering the escapedKeyword production.
 	EnterEscapedKeyword(c *EscapedKeywordContext)
 
+	// EnterNegativeBareKeyword is called when entering the negativeBareKeyword production.
+	EnterNegativeBareKeyword(c *NegativeBareKeywordContext)
+
+	// EnterLeadingHyphenKeyword is called when entering the leadingHyphenKeyword production.
+	EnterLeadingHyphenKeyword(c *LeadingHyphenKeywordContext)
+
 	// EnterRegexPattern is called when entering the regexPattern production.
 	EnterRegexPattern(c *RegexPatternContext)
 
@@ -261,6 +270,9 @@ type LEQLParserListener interface {
 
 	// ExitConditionExpr is called when exiting the conditionExpr production.
 	ExitConditionExpr(c *ConditionExprContext)
+
+	// ExitPrefixHyphenExpr is called when exiting the prefixHyphenExpr production.
+	ExitPrefixHyphenExpr(c *PrefixHyphenExprContext)
 
 	// ExitOrExpr is called when exiting the orExpr production.
 	ExitOrExpr(c *OrExprContext)
@@ -381,6 +393,12 @@ type LEQLParserListener interface {
 
 	// ExitEscapedKeyword is called when exiting the escapedKeyword production.
 	ExitEscapedKeyword(c *EscapedKeywordContext)
+
+	// ExitNegativeBareKeyword is called when exiting the negativeBareKeyword production.
+	ExitNegativeBareKeyword(c *NegativeBareKeywordContext)
+
+	// ExitLeadingHyphenKeyword is called when exiting the leadingHyphenKeyword production.
+	ExitLeadingHyphenKeyword(c *LeadingHyphenKeywordContext)
 
 	// ExitRegexPattern is called when exiting the regexPattern production.
 	ExitRegexPattern(c *RegexPatternContext)

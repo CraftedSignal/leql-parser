@@ -1,5 +1,22 @@
 # Condition representation updates
 
+## Prefix hyphen negation
+
+An unquoted hyphen in expression position is now parsed as unary negation. For
+example, `where(-user=admin)` produces the same field and predicate polarity
+as `where(NOT user=admin)`. The negation also applies to bare keyword searches,
+regex and IP predicates, and parenthesized expressions. Hyphen-prefixed values
+remain literals in value position, including `-job-admins`, `--no-sandbox`,
+and negative numbers. Quote a field name that begins with a hyphen.
+
+The generated parser adds `PrefixHyphenExpr` and `LeadingHyphenKeyword`
+contexts with listener and visitor callbacks, and the lexer adds token kinds
+for unary hyphen, negative numeric literals and literal hyphen-prefixed bare
+values. New token kinds are appended to preserve existing token numbers. These
+generated interface additions are source-breaking for applications that
+manually implement the parser's listener or visitor interfaces; those
+implementations must add the new callbacks.
+
 ## Damaged FROM/WHERE expressions
 
 Structurally damaged FROM/WHERE clauses and syntax damage that cannot be

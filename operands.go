@@ -41,7 +41,11 @@ func isKeyComparison(operator string) bool { return operator == "==" || operator
 
 func directFieldOperand(value IValueContext) bool {
 	literal, ok := value.(*ValueContext)
-	return ok && (literal.IDENTIFIER() != nil || literal.NUMBER() != nil || literal.SINGLE_STRING() != nil || literal.DOUBLE_STRING() != nil)
+	return ok && (bareFieldValue(literal) || literal.NUMBER() != nil || literal.SINGLE_STRING() != nil || literal.DOUBLE_STRING() != nil)
+}
+
+func bareFieldValue(literal *ValueContext) bool {
+	return literal.IDENTIFIER() != nil || literal.LEADING_HYPHEN_BARE() != nil || literal.NEGATIVE_BARE() != nil
 }
 
 func scalarOperand(value IValueContext, budget *parseBudget) Operand {
@@ -71,8 +75,8 @@ func valueOperand(value IValueContext, operator string, budget *parseBudget) *Op
 	operand := scalarOperand(value, budget)
 	if isKeyComparison(operator) && directFieldOperand(value) {
 		operand.Kind = OperandField
-	} else if literal, ok := value.(*ValueContext); ok && literal.IDENTIFIER() != nil {
-		// IDENTIFIER also admits unit-like values such as 10MB. Preserve the
+	} else if literal, ok := value.(*ValueContext); ok && bareFieldValue(literal) {
+		// Bare tokens also admit unit-like values such as 10MB and -5MB. Preserve the
 		// ambiguous digit/sign-digit prefix rather than inventing its key role.
 		text := operand.Value
 		numericLooking := len(text) > 0 && text[0] >= '0' && text[0] <= '9' ||
