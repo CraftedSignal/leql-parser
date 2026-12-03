@@ -178,10 +178,10 @@ func TestClauseCommandsKeywordAndParserDiagnostics(t *testing.T) {
 }
 
 func TestSelectAliasRequiresAsKeyword(t *testing.T) {
-	if result := ExtractConditions(`select(hostname as alias)`); len(result.Errors) != 0 {
+	if result := ExtractConditions(`select(hostname as alias) where(status=200)`); len(result.Errors) != 0 {
 		t.Fatalf("valid select alias produced errors: %v", result.Errors)
 	}
-	if result := ExtractConditions(`select(hostname bogus alias)`); len(result.Errors) == 0 {
+	if result := ExtractConditions(`select(hostname bogus alias) where(status=200)`); len(result.Errors) == 0 {
 		t.Fatal("select alias without AS should be rejected")
 	}
 }

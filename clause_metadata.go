@@ -81,6 +81,11 @@ func (e *conditionExtractor) validateSelectStructure(ctx *SelectClauseContext) b
 			e.errors = append(e.errors, "select must be the first clause")
 			valid = false
 		}
+		if query.WhereClause() == nil {
+			// SELECT requires a WHERE clause, but keep the independently parsed
+			// projection metadata available for best-effort callers.
+			e.errors = append(e.errors, "select requires where")
+		}
 		if query.GroupbyClause() != nil {
 			e.errors = append(e.errors, "select cannot be used with groupby")
 			valid = false
