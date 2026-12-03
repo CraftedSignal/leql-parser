@@ -17,6 +17,15 @@ records authored structure without interpreting source predicates as a
 particular log-set or event-type contract.
 For condition-shape changes, see [MIGRATION.md](MIGRATION.md).
 
+## Variable reference scope
+
+Rapid7 supports variable references inside `where()`. References in other
+clauses, such as `from(source=${log_name})` or `having(count>${limit})`, now
+produce a diagnostic while preserving best-effort clause and predicate data.
+Quoted text such as `"${log_name}"` remains a literal. This checks clause scope;
+it does not resolve variables or validate every operator-specific restriction.
+See [Rapid7’s variable limitations](https://docs.rapid7.com/insightidr/use-variables-in-queries/#limitations).
+
 ## Incomplete input-filter structure
 
 `ParseResult` and `SemanticQuery` expose `ExpressionIncomplete` (JSON:
