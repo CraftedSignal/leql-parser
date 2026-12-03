@@ -3,6 +3,7 @@ package leql
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/antlr4-go/antlr/v4"
 )
@@ -41,9 +42,9 @@ func AnalyzeQueryContextWithOptions(ctx context.Context, query string, options O
 
 // knownFieldSet checks every bound before normalization or map allocation.
 // Names consume the same work/output budget as parsing and semantic conversion.
-func knownFieldSet(options Options, budget *parseBudget) map[string]struct{} {
+func knownFieldSet(options Options, budget *parseBudget) (map[string]struct{}, bool) {
 	if len(options.KnownFields) == 0 {
-		return nil
+		return nil, true
 	}
 	budget.check()
 	budget.reserveOutput(len(options.KnownFields))
@@ -54,13 +55,16 @@ func knownFieldSet(options Options, budget *parseBudget) map[string]struct{} {
 			budget.reject("known-field bytes")
 		}
 		bytes += len(name)
+		if !utf8.ValidString(name) {
+			return nil, false
+		}
 	}
 	fields := make(map[string]struct{}, len(options.KnownFields))
 	for _, name := range options.KnownFields {
 		budget.step()
 		fields[strings.ToLower(name)] = struct{}{}
 	}
-	return fields
+	return fields, true
 }
 
 func (e *conditionExtractor) isKnownField(name string) bool {
