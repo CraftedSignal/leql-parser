@@ -247,7 +247,16 @@ func extractConditionsContextWithOptions(ctx context.Context, query string, limi
 
 func extractConditionsInternalWithOptions(query string, budget *parseBudget, options Options) (result *ParseResult) {
 	budget.input(query)
-	knownFields := knownFieldSet(options, budget)
+	knownFields, validKnownFields := knownFieldSet(options, budget)
+	if !validKnownFields {
+		budget.check()
+		return &ParseResult{Conditions: []Condition{}, Commands: []string{}, Errors: []string{"known field is not valid UTF-8"}, ExpressionIncomplete: true}
+	}
+	budget.check()
+	if !utf8.ValidString(query) {
+		budget.check()
+		return &ParseResult{Conditions: []Condition{}, Commands: []string{}, Errors: []string{"query is not valid UTF-8"}, ExpressionIncomplete: true}
+	}
 	preflight(query, budget, false, nil)
 	normalizedQuery := query
 	lexerErrors := &errorListener{budget: budget}
