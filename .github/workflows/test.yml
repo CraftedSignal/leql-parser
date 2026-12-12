@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: test
+  parser-checks:
+    name: Go checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,3 +51,54 @@ jobs:
         with:
           files: ./coverage.out
           fail_ci_if_error: false
+
+  generated-corpus:
+    name: Generated corpus tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cmd/generated-corpus
+    env:
+      GOWORK: "off"
+      GOFLAGS: "-mod=readonly"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: cmd/generated-corpus/go.mod
+          cache: false
+
+      - name: Download and verify Go modules
+        run: |
+          go mod download
+          go mod verify
+
+      - name: Build, test and vet tool
+        run: |
+          go build -o "$RUNNER_TEMP/leql-generated-corpus" .
+          go test ./...
+          go vet ./...
+
+      - name: Run deterministic smoke check
+        run: |
+          "$RUNNER_TEMP/leql-generated-corpus" -n 8 -seed 4242 -workers 1 \
+            -corpus "$RUNNER_TEMP/leql-smoke-corpus.json" \
+            -failures "$RUNNER_TEMP/leql-smoke-failures.jsonl" -progress 0 -strict
+
+  test:
+    name: test
+    if: ${{ always() }}
+    needs: [parser-checks, generated-corpus]
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Require all Go checks
+        env:
+          PARSER_RESULT: ${{ needs.parser-checks.result }}
+          GENERATOR_RESULT: ${{ needs.generated-corpus.result }}
+        run: |
+          test "$PARSER_RESULT" = success && test "$GENERATOR_RESULT" = success

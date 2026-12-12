@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/craftedsignal/leql-parser v0.0.0
-	github.com/craftedsignal/sigma-parser v0.0.0
+	github.com/craftedsignal/sigma-parser v0.8.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -14,5 +14,3 @@ require (
 )
 
 replace github.com/craftedsignal/leql-parser => ../..
-
-replace github.com/craftedsignal/sigma-parser => ../../../sigma-parser

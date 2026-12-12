@@ -81,3 +81,30 @@ Start one scoped fix from a unique reproducer or a documented contract gap.
 Reuse existing evidence before adding a new corpus or oracle. Exhaust a finite
 query domain deterministically when practical; reserve mutation for broader
 input domains. Preserve original failures and exact toolchain details.
+
+## Standalone generated corpus tool
+
+`cmd/generated-corpus` is a separate Go module. Its `go.mod` is authoritative
+for the released Sigma dependency pin; only LEQL resolves to this checkout via
+`../..`. A sibling Sigma checkout is not required. From the repository root:
+
+```sh
+cd cmd/generated-corpus
+export GOWORK=off GOFLAGS=-mod=readonly
+go mod download
+go mod verify
+go build -o "${TMPDIR:-/tmp}/leql-generated-corpus" .
+go test ./...
+go vet ./...
+"${TMPDIR:-/tmp}/leql-generated-corpus" -n 8 -seed 4242 -workers 1 \
+  -corpus '' -failures '' -progress 0 -strict
+```
+
+The protected `test` check requires both the root `Go checks` job and the
+`Generated corpus tool` job to succeed, including this bounded deterministic
+smoke check. CI writes only temporary output, never the committed corpora.
+There are currently no tool-specific test files; the nested `go test` step
+compiles the package. Generated flat-condition comparisons and LEQL/Sigma/back
+representation checks are structural evidence, not independent proof of Boolean
+meaning or vendor execution equivalence. The independently authored bounded
+Boolean oracle remains separate.

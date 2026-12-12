@@ -7,7 +7,7 @@
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
     "PARSING_LIMITS.md": "556c1444cd298d2cb9cf992697dbe691522cfa73781f6b05c8c6a06bb15ecb61",
-    "docs/FUZZING.md": "932e5ec398796f9b6503255061f14573c929222f393f7da2f08eb087876ca022",
+    "docs/FUZZING.md": "68bdab9358f2b3d9f110e012438c490cf9a7b772958a5cba5fbc9b1442d32271",
     ".github/workflows/fuzz.yml": "6add245516083f29b13d84715a3ee78d0eca25432a45e32a54938e30cb38afa1",
     "calculation_metadata_test.go": "f9f4476a3cd7b3410ab84b754b9ae8a17cf7efdc42211c71d708cbbba7324d79",
     "having_metadata_test.go": "87571c7b07ae32afe98e375b8b97902c0bf7169c3faab869bcd38b819ee7c42c",
@@ -15,7 +15,10 @@
     "variable_scope_test.go": "38e5f825d36b2a6da64ca54fde22cb50f75a3d85dfc5491e0bd7f4e0e1753334",
     "all_string_operators_test.go": "ea3d73d26525eee2e891a4030e8d59876e8b4c11bf709bf9e585f50d87f78ec1",
     "fuzz_recovery_test.go": "7ed06b5e4d62b16287af39cda71971c5e72594d6d8bca86896b943d925c2b64a",
-    "fuzz_test.go": "c2eb3fde860bf66c8e67f77a2af2d40b25d92065b5d48a0ecd337e024977fe31"
+    "fuzz_test.go": "c2eb3fde860bf66c8e67f77a2af2d40b25d92065b5d48a0ecd337e024977fe31",
+    ".github/workflows/test.yml": "84ac71a16ecdd7415d6a8d69add892ffd38d5a01589bee4437d6385ee630503e",
+    "cmd/generated-corpus/go.mod": "da24bedebe04935999d88172e09c3336da2cbd51871b0d82bb629c14db9c1569",
+    "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65"
   },
   "capabilities": [
     {
@@ -194,7 +197,7 @@
       "id": "leql.automation",
       "contract": "Documented corpus gates and scheduled fuzz targets supplement independent bounded Boolean checks without claiming full semantic equivalence.",
       "declared_status": "supported",
-      "doc_ref": "README.md:207-216 Query corpus; docs/FUZZING.md:Fuzzing",
+      "doc_ref": "README.md:207-216 Query corpus; docs/FUZZING.md:Fuzzing; docs/FUZZING.md:Standalone generated corpus tool",
       "evidence": [
         {
           "path": "boolean_oracle_test.go",
@@ -220,13 +223,23 @@
           "path": "fuzz_test.go",
           "symbol": "FuzzLEQLParser",
           "what_it_asserts": "Native parser mutation fails on reserved recovered-panic diagnostics while preserving existing input bounds and result checks."
+        },
+        {
+          "path": ".github/workflows/test.yml",
+          "symbol": "jobs.generated-corpus / jobs.test",
+          "what_it_asserts": "The protected test aggregate requires root parser checks and standalone nested-module build, compilation, vet and eight seeded strict smoke cases; failed, skipped or cancelled dependencies do not pass."
+        },
+        {
+          "path": "cmd/generated-corpus/go.mod",
+          "symbol": "require / replace",
+          "what_it_asserts": "Pins a published Sigma module and resolves only LEQL to this checkout, without requiring a sibling Sigma checkout."
         }
       ],
       "evidence_strength": [
         "semantic",
         "robustness"
       ],
-      "remaining_gap": "Recovered internal panics are mutation failures; expected syntax, cancellation and limit diagnostics remain valid outcomes. Bounded mutation and representation checks do not prove backend execution equivalence or hard resource isolation."
+      "remaining_gap": "Recovered internal panics are mutation failures; expected syntax, cancellation and limit diagnostics remain valid outcomes. Bounded mutation and representation checks do not prove backend execution equivalence or hard resource isolation. The generated tool has no dedicated tests; its bounded smoke and flat-condition round trips provide structural checks, not independent Boolean semantics."
     }
   ],
   "fuzz_targets": [
