@@ -15,6 +15,12 @@ func FuzzLEQLParser(f *testing.F) {
 		`where(field<10)`,
 		`where(field<=10)`,
 
+		// Fixed KnownFields presence/adjacent-regex paths and separate-leaf controls.
+		`where(status)`,
+		`where(hostname /error/)`,
+		`where("hostname" /error/)`,
+		`where(hostname AND /error/)`,
+
 		// --- Numeric field names (the grammar supports NUMBER in fieldName) ---
 		`where(1=1)`,
 		`where(3=3)`,
@@ -226,8 +232,15 @@ func FuzzLEQLParser(f *testing.F) {
 		if result == nil {
 			t.Fatal("ExtractConditions returned nil")
 		}
-		if fuzzResultHasRecoveredParserPanic(result) {
+		if fuzzErrorsHaveRecoveredParserPanic(result.Errors) {
 			t.Fatalf("unexpected recovered parser panic for %q: %+v", query, result)
+		}
+		semantic := AnalyzeQueryWithOptions(query, Options{KnownFields: []string{"status", "hostname"}})
+		if semantic == nil {
+			t.Fatal("AnalyzeQueryWithOptions returned nil")
+		}
+		if fuzzErrorsHaveRecoveredParserPanic(semantic.Errors) {
+			t.Fatalf("unexpected recovered semantic/options parser panic for %q: %+v", query, semantic)
 		}
 	})
 }

@@ -8,6 +8,24 @@ release checks are unchanged.
 
 Targets: `FuzzLEQLParser`, `FuzzTimesliceBounds`.
 
+For each input, `FuzzLEQLParser` retains the default `ExtractConditions` check
+and calls `AnalyzeQueryWithOptions` with the fixed bounded schema
+`KnownFields: []string{"status", "hostname"}`. The second call reaches both
+nonempty known-field handling and semantic conversion. Both results must be
+nonnil; a diagnostic item starting with the reserved `parser panic: ` prefix
+fails the target. Ordinary malformed-input, cancellation and resource-limit
+diagnostics remain valid outcomes, and marker text echoed inside another
+diagnostic does not count as an internal panic.
+
+Seeds include `where(status)`, `where(hostname /error/)`, quoted hostname and
+explicit-AND controls. `TestFuzzKnownFieldSeedsReachSemanticOptions` independently
+asserts their field/operator/value roles and semantic leaf ownership/topology;
+these are bounded shape checks, not backend execution equivalence. Actual
+`panicDeadlineContext` controls check recovery at public extraction and semantic
+context/options boundaries while creating the budget; they do not inject panics
+inside semantic conversion. `FuzzTimesliceBounds` retains its independent
+`big.Rat` bounds/integrality oracle unchanged.
+
 Go 1.26.12 includes the fix for the fuzz coordinator race that could report a
 false `context deadline exceeded` when `-fuzztime` expires
 ([Go issue #75804](https://github.com/golang/go/issues/75804)).
