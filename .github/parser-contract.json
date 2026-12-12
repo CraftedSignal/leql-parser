@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "language": "leql",
+  "evidence_files": {
+    "README.md": "6d26d97e39de64eb0e33a456c89ff78627689d0d18fb2bcac607969e6277b9b1",
+    "boolean_oracle_test.go": "11adabd599ed4ee5062c533fb832352ca0e3fcbc5f31268e5762e007123e3de6",
+    "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
+    "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
+    "PARSING_LIMITS.md": "556c1444cd298d2cb9cf992697dbe691522cfa73781f6b05c8c6a06bb15ecb61",
+    "docs/FUZZING.md": "932e5ec398796f9b6503255061f14573c929222f393f7da2f08eb087876ca022",
+    ".github/workflows/fuzz.yml": "6add245516083f29b13d84715a3ee78d0eca25432a45e32a54938e30cb38afa1"
+  },
+  "capabilities": [
+    {
+      "id": "leql.boolean-literals",
+      "contract": "Extraction and analysis preserve LEQL Boolean structure and typed literal roles without claiming backend coercion or missing/null behavior.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:148-170 Typed comparison operands; 304-317 event-type inference",
+      "evidence": [
+        {
+          "path": "boolean_oracle_test.go",
+          "symbol": "TestBooleanExpressionsAgainstTruthTables",
+          "what_it_asserts": "Checks extracted and semantic trees from both context/non-context APIs against independent truth functions over eight present scalar yes/no assignments, including precedence, NOT, compound comma/ALL keys and FROM/WHERE composition."
+        },
+        {
+          "path": "boolean_oracle_test.go",
+          "symbol": "evalTruthCondition",
+          "what_it_asserts": "Requires equality leaves to retain string typed RHS yes and evaluates leaf polarity."
+        }
+      ],
+      "evidence_strength": [
+        "semantic",
+        "shape"
+      ],
+      "remaining_gap": "The inspected oracle uses present scalar strings and equality; numeric, null, regex/IP and runtime coercion semantics are outside its modeled domain."
+    },
+    {
+      "id": "leql.aggregation-projection",
+      "contract": "Calculation/HAVING and ordered projection/sort/limit fields describe parsed clause syntax rather than executable vendor results.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:218-242 Calculation metadata; 253-290 Projection, sorting, and limit metadata",
+      "evidence": [
+        {
+          "path": "clause_metadata_test.go",
+          "symbol": "TestClauseMetadataPublicAPIs",
+          "what_it_asserts": "Asserts exact projection field/source/alias, sort spelling/target and multidimensional numeric-limit tokens across eight public API variants."
+        },
+        {
+          "path": "clause_metadata_test.go",
+          "symbol": "TestClauseMetadataDistinguishesQueries",
+          "what_it_asserts": "Asserts aliases, limit tokens and explicit #key versus plain-key sort syntax yield distinct serialized metadata."
+        }
+      ],
+      "evidence_strength": [
+        "shape"
+      ],
+      "remaining_gap": "Calculation and HAVING assertions were not inspected within the three-file budget; no execution-equivalence claim follows from metadata preservation."
+    },
+    {
+      "id": "leql.completeness",
+      "contract": "Damaged source filters withhold the combined expression, while independently malformed clauses withhold their own structured metadata and retain diagnostics.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:29-56 Incomplete input-filter structure; 239-242 Calculation metadata; 269-281 Projection, sorting, and limit metadata",
+      "evidence": [
+        {
+          "path": "clause_metadata_test.go",
+          "symbol": "TestClauseMetadataRecovery",
+          "what_it_asserts": "Asserts malformed SELECT/SORT/LIMIT metadata is omitted with errors across public API variants and independently valid WHERE/SORT/LIMIT survive a damaged SELECT."
+        }
+      ],
+      "evidence_strength": [
+        "shape"
+      ],
+      "remaining_gap": "The inspected test demonstrates clause-local metadata recovery; complete source-filter ExpressionIncomplete propagation and JSON behavior were not independently inspected."
+    },
+    {
+      "id": "leql.unsupported",
+      "contract": "Variable scope and ALL-key postfix negation have explicit limitations, and parsed metadata does not validate unresolved SELECT runtime/schema restrictions.",
+      "declared_status": "partial",
+      "doc_ref": "README.md:20-27 Variable reference scope; 122-135 Compound string predicates; 283-290 Projection, sorting, and limit metadata",
+      "evidence": [
+        {
+          "path": "README.md",
+          "symbol": "Variable reference scope / Compound string predicates / Projection, sorting, and limit metadata",
+          "what_it_asserts": "Declares variables outside WHERE diagnostic, postfix ALL(...) NOT unsupported, and schema/query-bar restrictions unvalidated."
+        }
+      ],
+      "evidence_strength": [
+        "none"
+      ],
+      "remaining_gap": "These limitations are documented boundaries; no targeted variable-scope or unsupported-ALL test was inspected in this inventory."
+    },
+    {
+      "id": "leql.resource",
+      "contract": "One cooperative per-call budget bounds input, tokens, syntax nesting, work and output, with cancellation/resource failures returning no partial results.",
+      "declared_status": "supported",
+      "doc_ref": "PARSING_LIMITS.md:Parsing limits; README.md:93-100 Scoped known-field parsing",
+      "evidence": [
+        {
+          "path": "limits_test.go",
+          "symbol": "TestExtractionRejectsTinyBudgetsWithoutPartialConditions",
+          "what_it_asserts": "Injects small input, nesting, token, work and output limits and requires matching errors without conditions."
+        },
+        {
+          "path": "limits_test.go",
+          "symbol": "TestExtractContextRejectsCanceledRequest",
+          "what_it_asserts": "Require canceled contexts to fail without conditions."
+        },
+        {
+          "path": "limits_test.go",
+          "symbol": "TestAnalyzeContextRejectsCanceledRequest",
+          "what_it_asserts": "Require canceled contexts to fail without conditions."
+        },
+        {
+          "path": "limits_test.go",
+          "symbol": "TestAnalyzeSharesBudgetWithSemanticConversion",
+          "what_it_asserts": "Requires semantic conversion to share exhausted output budget and return no expression or conditions."
+        },
+        {
+          "path": "limits_test.go",
+          "symbol": "TestPublicContextBoundaryReturnsFailureOnUnexpectedPanic",
+          "what_it_asserts": "Requires injected panic to yield one failure diagnostic without partial parse/semantic results."
+        }
+      ],
+      "evidence_strength": [
+        "robustness"
+      ],
+      "remaining_gap": "PARSING_LIMITS explicitly excludes hard wall-clock/CPU/heap guarantees between ANTLR cooperative checks; the inspected tests are not measured isolation evidence."
+    },
+    {
+      "id": "leql.automation",
+      "contract": "Documented corpus gates and scheduled fuzz targets supplement independent bounded Boolean checks without claiming full semantic equivalence.",
+      "declared_status": "supported",
+      "doc_ref": "README.md:207-216 Query corpus; docs/FUZZING.md:Fuzzing",
+      "evidence": [
+        {
+          "path": "boolean_oracle_test.go",
+          "symbol": "TestBooleanExpressionsAgainstTruthTables",
+          "what_it_asserts": "Uses independently authored truth functions rather than parser-tree shape as expected Boolean meaning."
+        },
+        {
+          "path": "docs/FUZZING.md",
+          "symbol": "Fuzzing",
+          "what_it_asserts": "Documents FuzzLEQLParser/FuzzTimesliceBounds, bounded nightly/manual mutation, persistent bounded corpora, artifacts and failure replay."
+        }
+      ],
+      "evidence_strength": [
+        "semantic",
+        "robustness"
+      ],
+      "remaining_gap": "README explicitly calls collected/Sigma corpus gates parsing/basic-presence checks; fuzz target bodies and workflow run outcomes were not inspected."
+    }
+  ],
+  "fuzz_targets": [
+    "FuzzLEQLParser",
+    "FuzzTimesliceBounds"
+  ]
+}
