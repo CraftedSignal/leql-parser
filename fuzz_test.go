@@ -222,9 +222,13 @@ func FuzzLEQLParser(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, query string) {
-		// Must not panic -- that's the only requirement
 		result := ExtractConditions(query)
-		_ = result
+		if result == nil {
+			t.Fatal("ExtractConditions returned nil")
+		}
+		if fuzzResultHasRecoveredParserPanic(result) {
+			t.Fatalf("unexpected recovered parser panic for %q: %+v", query, result)
+		}
 	})
 }
 
