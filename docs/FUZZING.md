@@ -121,8 +121,12 @@ go vet ./...
 The protected `test` check requires both the root `Go checks` job and the
 `Generated corpus tool` job to succeed, including this bounded deterministic
 smoke check. CI writes only temporary output, never the committed corpora.
-There are currently no tool-specific test files; the nested `go test` step
-compiles the package. Generated flat-condition comparisons and LEQL/Sigma/back
-representation checks are structural evidence, not independent proof of Boolean
-meaning or vendor execution equivalence. The independently authored bounded
-Boolean oracle remains separate.
+The tool retains its authored Boolean tree and checks the LEQL, Sigma and
+back-converted expression trees against it over all assignments to canonical
+scalar atoms. The model treats alternatives as disjunctions and preserves the
+existing case and escape projection; it does not claim backend execution
+semantics. The oracle supports at most 16 distinct expanded atoms, 256 visited
+nodes including scalar expansions, and tree depth 64. Atom selection and random
+draws are unchanged, though required parentheses may change query spelling.
+Larger generated cases fail explicitly as `oracle_domain`, and strict mode
+reports failure rather than counting a partial result as passed.

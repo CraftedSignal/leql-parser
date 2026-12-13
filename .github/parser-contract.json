@@ -11,7 +11,7 @@
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
     "PARSING_LIMITS.md": "556c1444cd298d2cb9cf992697dbe691522cfa73781f6b05c8c6a06bb15ecb61",
-    "docs/FUZZING.md": "b8f77e036476cf414a845dc0a2569e01789181d1bc019be7bfbf8d05a87a2d8f",
+    "docs/FUZZING.md": "b5a4ee623449a2664287a8f23a7d63bd1cefed4475976c0b1714966e771e1093",
     ".github/workflows/fuzz.yml": "fd262b490d91e79f84f1fc5eea5c7d608992adbb8dcf4cd8899f7df056fbf4fe",
     "calculation_metadata_test.go": "f9f4476a3cd7b3410ab84b754b9ae8a17cf7efdc42211c71d708cbbba7324d79",
     "having_metadata_test.go": "87571c7b07ae32afe98e375b8b97902c0bf7169c3faab869bcd38b819ee7c42c",
@@ -23,7 +23,8 @@
     ".github/workflows/test.yml": "7f269b1c2c069d95bbe6d81547cbbb3fd36fb68f19047d58dc401a92e4373b1d",
     "cmd/generated-corpus/go.mod": "da24bedebe04935999d88172e09c3336da2cbd51871b0d82bb629c14db9c1569",
     "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65",
-    "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764"
+    "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764",
+    "cmd/generated-corpus/boolean_oracle_test.go": "dfd72b513ae1d0c4c9b6121080769bca74d59bae7d5607d7e78d99ab6a4af436"
   },
   "capabilities": [
     {
@@ -268,6 +269,11 @@
           "path": "cmd/generated-corpus/go.mod",
           "symbol": "require / replace",
           "what_it_asserts": "Pins a published Sigma module and resolves only LEQL to this checkout, without requiring a sibling Sigma checkout."
+        },
+        {
+          "path": "cmd/generated-corpus/boolean_oracle_test.go",
+          "symbol": "TestProcessCasePreservesGroupedTruth",
+          "what_it_asserts": "Exercises grouped translation and independently authored Boolean truth expectations, including a same-leaf topology mismatch."
         }
       ],
       "evidence_strength": [
@@ -275,7 +281,7 @@
         "shape",
         "robustness"
       ],
-      "remaining_gap": "Default extraction and fixed nonempty KnownFields analysis are mutation-reachable; recovered internal panics are mutation failures, while expected syntax, cancellation and limit diagnostics remain valid outcomes. Authored seed checks establish bounded shape, not backend execution equivalence. Recovery fixtures inject only at public budget construction, not within conversion; mutation reachability does not establish hard resource isolation. The generated tool has no dedicated tests; its bounded smoke and flat-condition round trips provide structural checks, not independent Boolean semantics."
+      "remaining_gap": "Default extraction and fixed nonempty KnownFields analysis are mutation-reachable; recovered internal panics are mutation failures, while expected syntax, cancellation and limit diagnostics remain valid outcomes. Authored seed checks establish bounded shape, not backend execution equivalence. Recovery fixtures inject only at public budget construction, not within conversion; mutation reachability does not establish hard resource isolation. The generated tool checks bounded Boolean assignments over canonical abstract atoms; case/escape projection, backend execution and vendor equivalence remain outside that guarantee. Larger generated trees may fail oracle_domain."
     }
   ],
   "fuzz_targets": [
