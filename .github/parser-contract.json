@@ -6,7 +6,7 @@
     "cmd/generated-corpus/go.mod"
   ],
   "evidence_files": {
-    "README.md": "7e68cb5a47c1c02ffc83dfb2264bfed39bf5c1f7d1f5766cd027d9d07c7d89cb",
+    "README.md": "5ddb0ef059cfc00ead39eaba6c61cc02e71939761963bc5d034b9a0517bc70ec",
     "boolean_oracle_test.go": "11adabd599ed4ee5062c533fb832352ca0e3fcbc5f31268e5762e007123e3de6",
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
@@ -19,10 +19,11 @@
     "variable_scope_test.go": "38e5f825d36b2a6da64ca54fde22cb50f75a3d85dfc5491e0bd7f4e0e1753334",
     "all_string_operators_test.go": "ea3d73d26525eee2e891a4030e8d59876e8b4c11bf709bf9e585f50d87f78ec1",
     "fuzz_recovery_test.go": "5345be986f65e5a67c18e284e998ff74551e5ae776b32856d05e6f40309ce252",
-    "fuzz_test.go": "4bec87727a19fad8ae8cb047a3d237e443bc3fb5ef93dd1fa8560e03513bd804",
+    "fuzz_test.go": "5eee40a2f07ee79d810b300ce06e2d32aaf1112294b2b8aaaae38061f8cde637",
     ".github/workflows/test.yml": "7f269b1c2c069d95bbe6d81547cbbb3fd36fb68f19047d58dc401a92e4373b1d",
     "cmd/generated-corpus/go.mod": "da24bedebe04935999d88172e09c3336da2cbd51871b0d82bb629c14db9c1569",
-    "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65"
+    "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65",
+    "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764"
   },
   "capabilities": [
     {
@@ -129,7 +130,7 @@
     },
     {
       "id": "leql.unsupported",
-      "contract": "Variable scope and ALL-key postfix negation have explicit limitations, and parsed metadata does not validate unresolved SELECT runtime/schema restrictions.",
+      "contract": "Variable scope, variable ordering operands and ALL-key postfix negation have explicit limitations, and parsed metadata does not validate unresolved SELECT runtime/schema restrictions.",
       "declared_status": "partial",
       "doc_ref": "README.md:20-27 Variable reference scope; 122-135 Compound string predicates; 283-290 Projection, sorting, and limit metadata",
       "evidence": [
@@ -149,6 +150,21 @@
           "what_it_asserts": "Out-of-scope variable diagnostics preserve independent best-effort data and complete source filter."
         },
         {
+          "path": "variable_ordering_test.go",
+          "symbol": "TestVariableOrderingDiagnostics",
+          "what_it_asserts": "Four public APIs diagnose each ordering operator and retain typed variable identity and source structure."
+        },
+        {
+          "path": "variable_ordering_test.go",
+          "symbol": "TestVariableOrderingBoundaries",
+          "what_it_asserts": "Checks source-level diagnostic counts, wrappers, negation, expansion and Boolean shape across four APIs."
+        },
+        {
+          "path": "variable_ordering_test.go",
+          "symbol": "TestVariableOrderingControls",
+          "what_it_asserts": "Checks accepted variable and literal controls and their operand kinds across four APIs."
+        },
+        {
           "path": "all_string_operators_test.go",
           "symbol": "TestAllStringOperatorRestrictions",
           "what_it_asserts": "The documented ALL-key postfix NOT CONTAINS limitation diagnoses extraction and analysis through context/options variants."
@@ -158,7 +174,7 @@
         "shape",
         "syntax"
       ],
-      "remaining_gap": "Variable-scope restrictions and the named ALL postfix restriction have direct evidence; every postfix spelling and unresolved runtime/schema constraint are not exhaustively certified."
+      "remaining_gap": "Variable ordering diagnostics cover only four operators and do not resolve variables or establish runtime types or backend execution; every postfix spelling and unresolved runtime/schema constraint are not exhaustively certified."
     },
     {
       "id": "leql.resource",

@@ -205,6 +205,7 @@ func FuzzLEQLParser(f *testing.F) {
 		`calculate(unique:user)`,
 
 		// --- Variable conditions ---
+		`where(ALL(a,b) > NOCASE(${VaR_2}))`,
 		`where($variable=value)`,
 
 		// --- Triple-quoted strings ---
