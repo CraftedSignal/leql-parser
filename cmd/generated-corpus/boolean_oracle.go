@@ -80,18 +80,43 @@ func combine(a, b truthVector, and bool) {
 		}
 	}
 }
-func (o *truthOracle) semantic(e *semanticExpr, depth int) (truthVector, error) {
-	if err := o.visit(depth); err != nil {
-		return nil, err
-	}
+
+// validateAuthoredShape checks semantic payload ownership independently of rendering metadata.
+func validateAuthoredShape(e *semanticExpr) error {
 	if e == nil {
-		return nil, fmt.Errorf("missing authored expression")
+		return fmt.Errorf("missing authored expression")
 	}
 	switch e.kind {
 	case "predicate":
 		if e.left != nil || e.right != nil || e.child != nil {
-			return nil, fmt.Errorf("invalid authored leaf")
+			return fmt.Errorf("invalid authored leaf")
 		}
+	case "and", "or", "not":
+		c := e.condition
+		if c.Field != "" || c.Operator != "" || c.Value != "" || len(c.Alternatives) != 0 || c.Negated {
+			return fmt.Errorf("condition payload on authored %s", e.kind)
+		}
+		if e.kind == "not" {
+			if e.child == nil || e.left != nil || e.right != nil {
+				return fmt.Errorf("invalid authored not")
+			}
+		} else if e.child != nil || e.left == nil || e.right == nil {
+			return fmt.Errorf("invalid authored group")
+		}
+	default:
+		return fmt.Errorf("unknown authored kind %q", e.kind)
+	}
+	return nil
+}
+func (o *truthOracle) semantic(e *semanticExpr, depth int) (truthVector, error) {
+	if err := o.visit(depth); err != nil {
+		return nil, err
+	}
+	if err := validateAuthoredShape(e); err != nil {
+		return nil, err
+	}
+	switch e.kind {
+	case "predicate":
 		if len(e.condition.Alternatives) > 0 && e.condition.Value != e.condition.Alternatives[0] {
 			return nil, fmt.Errorf("contradictory authored alternatives")
 		}
@@ -101,18 +126,12 @@ func (o *truthOracle) semantic(e *semanticExpr, depth int) (truthVector, error) 
 		}
 		return o.leaf(a, n, depth)
 	case "not":
-		if e.left != nil || e.right != nil {
-			return nil, fmt.Errorf("invalid authored not")
-		}
 		v, err := o.semantic(e.child, depth+1)
 		if err == nil {
 			o.invert(v)
 		}
 		return v, err
 	case "and", "or":
-		if e.child != nil {
-			return nil, fmt.Errorf("invalid authored group")
-		}
 		a, err := o.semantic(e.left, depth+1)
 		if err != nil {
 			return nil, err
@@ -135,6 +154,9 @@ func newTruthOracle(e *semanticExpr) (*truthOracle, truthVector, error) {
 		nodes++
 		if e == nil || d > 64 || nodes > 256 {
 			return fmt.Errorf("invalid or oversized authored expression")
+		}
+		if err := validateAuthoredShape(e); err != nil {
+			return err
 		}
 		switch e.kind {
 		case "predicate":

@@ -11,7 +11,7 @@
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
     "PARSING_LIMITS.md": "556c1444cd298d2cb9cf992697dbe691522cfa73781f6b05c8c6a06bb15ecb61",
-    "docs/FUZZING.md": "e7785873f72d03ddd2fd3c0372726a6b7ef35cabc56593cad6e331e1c0231738",
+    "docs/FUZZING.md": "b5a4ee623449a2664287a8f23a7d63bd1cefed4475976c0b1714966e771e1093",
     ".github/workflows/fuzz.yml": "fd262b490d91e79f84f1fc5eea5c7d608992adbb8dcf4cd8899f7df056fbf4fe",
     "calculation_metadata_test.go": "f9f4476a3cd7b3410ab84b754b9ae8a17cf7efdc42211c71d708cbbba7324d79",
     "having_metadata_test.go": "87571c7b07ae32afe98e375b8b97902c0bf7169c3faab869bcd38b819ee7c42c",
@@ -24,7 +24,7 @@
     "cmd/generated-corpus/go.mod": "da24bedebe04935999d88172e09c3336da2cbd51871b0d82bb629c14db9c1569",
     "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65",
     "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764",
-    "cmd/generated-corpus/boolean_oracle_test.go": "c37b2318fa8a9faabdd31795b65956437e4c667712b16f7f42b4788275ecdd0f"
+    "cmd/generated-corpus/boolean_oracle_test.go": "dfd72b513ae1d0c4c9b6121080769bca74d59bae7d5607d7e78d99ab6a4af436"
   },
   "capabilities": [
     {

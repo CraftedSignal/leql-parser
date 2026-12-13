@@ -126,6 +126,7 @@ back-converted expression trees against it over all assignments to canonical
 scalar atoms. The model treats alternatives as disjunctions and preserves the
 existing case and escape projection; it does not claim backend execution
 semantics. The oracle supports at most 16 distinct expanded atoms, 256 visited
-nodes including scalar expansions, and tree depth 64. Generation is unchanged,
-so larger generated cases fail explicitly as `oracle_domain` and strict mode
+nodes including scalar expansions, and tree depth 64. Atom selection and random
+draws are unchanged, though required parentheses may change query spelling.
+Larger generated cases fail explicitly as `oracle_domain`, and strict mode
 reports failure rather than counting a partial result as passed.

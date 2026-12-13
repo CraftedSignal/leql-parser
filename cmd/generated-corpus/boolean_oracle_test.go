@@ -418,3 +418,42 @@ func TestWrapperFourAndRequiredParentheses(t *testing.T) {
 		t.Fatalf("%s: %+v", query, r.Failure)
 	}
 }
+
+func TestAuthoredBooleanNodesRejectConditionPayload(t *testing.T) {
+	a := &semanticExpr{kind: "predicate", condition: expectedCondition{Field: "a", Operator: "=", Value: "yes"}}
+	b := &semanticExpr{kind: "predicate", condition: expectedCondition{Field: "b", Operator: "=", Value: "yes"}}
+	payloads := []expectedCondition{{Field: "hidden"}, {Operator: "="}, {Value: "hidden"}, {Alternatives: []string{"hidden"}}, {Negated: true}}
+	for _, kind := range []string{"and", "or", "not"} {
+		makeRoot := func() *semanticExpr {
+			if kind == "not" {
+				return &semanticExpr{kind: kind, child: a, parenthesize: true}
+			}
+			return &semanticExpr{kind: kind, left: a, right: b, parenthesize: true}
+		}
+		oracle, _, err := newTruthOracle(makeRoot())
+		if err != nil {
+			t.Fatalf("valid %s: %v", kind, err)
+		}
+		for _, payload := range payloads {
+			root := makeRoot()
+			root.condition = payload
+			if _, _, err := newTruthOracle(root); err == nil {
+				t.Errorf("%s collector accepted extra payload %+v", kind, payload)
+			}
+			oracle.nodes = 0
+			if _, err := oracle.semantic(root, 1); err == nil {
+				t.Errorf("%s evaluator accepted extra payload %+v", kind, payload)
+			}
+		}
+	}
+	valid := &semanticExpr{kind: "and", left: a, right: b}
+	tc := generatedCase{Query: `where(a="yes" AND b="yes")`, Expected: []expectedCondition{a.condition, b.condition}, ExpectedExpression: valid}
+	if got := processCase(tc); got.Failure != nil || got.Entry == nil || got.Verification == nil {
+		t.Fatalf("valid control: %+v", got)
+	}
+	tc.ExpectedExpression = &semanticExpr{kind: "and", left: a, right: b, condition: expectedCondition{Field: "hidden", Operator: "=", Value: "yes"}}
+	got := processCase(tc)
+	if got.Failure == nil || got.Failure.Stage != "oracle_domain" || got.Entry != nil || got.Verification != nil {
+		t.Fatalf("accepted hidden predicate: %+v", got)
+	}
+}
