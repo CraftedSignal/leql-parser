@@ -2096,8 +2096,8 @@
   },
   {
     "query": "where(/(?P<organization>[^|]+)/) groupby(organization) calculate(COUNT)",
-    "description": "Organization distribution (fixed regex)",
-    "source": "rapid7/r7insight_analytic_packs/key_cdn.json"
+    "description": "Synthetic simplified derivative of KeyCDN organization query",
+    "source": "synthetic derivative of rapid7/r7insight_analytic_packs/key_cdn.json"
   },
   {
     "query": "where(/\\|(?P<POP>.*)\\|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\|\\d{3}/) groupby(POP)",
