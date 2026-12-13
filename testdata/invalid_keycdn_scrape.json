@@ -1,0 +1,5 @@
+{
+  "query": "where( /\\[.*\\]\\|\"\\S*\"\\|\".*\"\\|.*\\|.*\\|.*\\|.*\\|.*\\|.*\\|.*\\|\"(?P<organization>.*)) groupby(organization) calculate(COUNT)",
+  "description": "Organization distribution (KeyCDN)",
+  "source": "rapid7/r7insight_analytic_packs/key_cdn.json"
+}

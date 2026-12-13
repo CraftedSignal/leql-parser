@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "source_url": "https://raw.githubusercontent.com/rapid7/r7insight_analytic_packs/f77b9f4e681a70c6e271f6f8223f774bf18ad1cc/key_cdn.json",
+  "source_commit": "f77b9f4e681a70c6e271f6f8223f774bf18ad1cc",
+  "source_sha256": "366e17e0ac2fd5464cace003bf0beee7577019ae451fab190c1752593ee9640e",
+  "source_pointer": "/searches/15/query",
+  "source_record_name": "Organization",
+  "previous_source_sha256": "1fa251a5ef1bea1e759cbdd68b53e4f5a598bc8be631b74371a0bc5c9c7f51cc",
+  "previous_manifest_sha256": "ace26ed31d9e2ea7707c722fa321712f238f7a3603cd530ed3fce2eb893a641c",
+  "case_id": "testdata/scraped_queries.json:151",
+  "old_input_sha256": "aa646c508c3e32a0524deb373ec1af16045e9bbd12b31142a0307f68d84d9141",
+  "new_input_sha256": "c643cc79c18117318ad9a0a51154cbb385cca0749925cbf222eb91750b3c5989",
+  "old_record": {
+    "query": "where( /\\[.*\\]\\|\"\\S*\"\\|\".*\"\\|.*\\|.*\\|.*\\|.*\\|.*\\|.*\\|.*\\|\"(?P<organization>.*)) groupby(organization) calculate(COUNT)",
+    "description": "Organization distribution (KeyCDN)",
+    "source": "rapid7/r7insight_analytic_packs/key_cdn.json"
+  },
+  "negative_control": "testdata/invalid_keycdn_scrape.json",
+  "derived_case_id": "testdata/corpus.json:419",
+  "derived_old_metadata": {
+    "description": "Organization distribution (fixed regex)",
+    "source": "rapid7/r7insight_analytic_packs/key_cdn.json"
+  },
+  "derived_input_sha256": "42835e8babf4b45509caa02fc1357b87fb8bc9c6c73a65dfd458ee5d120a64d2",
+  "source_occurrences": 1279,
+  "distinct_inputs": 730,
+  "api_cells": 2558,
+  "note": "Historical importer absent; source recovery uses JSON decoding of the pinned pointer, not a reconstruction of its algorithm. Both identities remain distinct; this is source and parser structure evidence, not backend execution evidence."
+}
