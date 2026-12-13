@@ -70,48 +70,49 @@ func generateBoundedSemanticCase(seed, id int64) generatedCase {
 		picker = seededSemanticPicker{rng: rand.New(rand.NewSource(caseSeed))}
 	}
 
-	query, expected := generateLEQLSemanticQuery(picker)
+	query, expected, root := generateLEQLSemanticQuery(picker)
 	return generatedCase{
-		ID:       id,
-		Seed:     caseSeed,
-		Query:    query,
-		Expected: expected,
+		ID:                 id,
+		Seed:               caseSeed,
+		Query:              query,
+		Expected:           expected,
+		ExpectedExpression: root,
 	}
 }
 
-func generateLEQLSemanticQuery(p semanticPicker) (string, []expectedCondition) {
+func generateLEQLSemanticQuery(p semanticPicker) (string, []expectedCondition, *semanticExpr) {
 	expr := generateSemanticExpr(p, 1+p.Intn(semanticMaxDepth))
 	rendered := renderLEQLSemanticExpr(p, expr)
 	expected := semanticExpected(expr, false)
 
 	switch p.Intn(6) {
 	case 0:
-		return fmt.Sprintf("where(%s)", rendered), expected
+		return fmt.Sprintf("where(%s)", rendered), expected, expr
 	case 1:
 		return fmt.Sprintf("select(%s) where(%s) sort(desc) limit(%d)",
-			strings.Join(semanticProjectionFields(expected), ", "), rendered, 1+p.Intn(500)), expected
+			strings.Join(semanticProjectionFields(expected), ", "), rendered, 1+p.Intn(500)), expected, expr
 	case 2:
 		groupField := semanticPickString(p, []string{"user", "source_address", "process.name", "destination_port", "service"})
 		return fmt.Sprintf("where(%s) groupby(%s) calculate(count) sort(desc) limit(%d)",
-			rendered, groupField, 1+p.Intn(250)), expected
+			rendered, groupField, 1+p.Intn(250)), expected, expr
 	case 3:
 		groupField := semanticPickString(p, []string{"severity", "action", "source_ip", "destination_ip", "protocol"})
 		return fmt.Sprintf("where(%s)\ngroupby(%s)\ncalculate(count)\nsort(desc)\nlimit(%d)",
-			rendered, groupField, 1+p.Intn(250)), expected
+			rendered, groupField, 1+p.Intn(250)), expected, expr
 	case 4:
 		second := generateSemanticExpr(p, 1+p.Intn(semanticMaxDepth))
 		query := fmt.Sprintf("select(%s) where(%s AND %s) sort(desc) limit(%d)",
 			strings.Join(semanticProjectionFields(append(expected, semanticExpected(second, false)...)), ", "),
-			rendered,
-			renderLEQLSemanticExpr(p, second),
+			maybeSemanticParens(rendered, expr.kind == "or"),
+			maybeSemanticParens(renderLEQLSemanticExpr(p, second), second.kind == "or"),
 			1+p.Intn(500),
 		)
-		return query, append(expected, semanticExpected(second, false)...)
+		return query, append(expected, semanticExpected(second, false)...), &semanticExpr{kind: "and", left: expr, right: second}
 	default:
 		query := fmt.Sprintf("where((%s)) sort(desc) limit(%d)", rendered, 1+p.Intn(500))
 		query = strings.ReplaceAll(query, " AND ", "\n    AND ")
 		query = strings.ReplaceAll(query, " OR ", "\n    OR ")
-		return query, expected
+		return query, expected, expr
 	}
 }
 
@@ -176,7 +177,7 @@ func renderLEQLSemanticExpr(p semanticPicker, expr *semanticExpr) string {
 	case "predicate":
 		return maybeSemanticParens(renderCondition(expr.condition), expr.parenthesize)
 	case "and":
-		return maybeSemanticParens(renderLEQLSemanticExpr(p, expr.left)+" AND "+renderLEQLSemanticExpr(p, expr.right), expr.parenthesize)
+		return maybeSemanticParens(maybeSemanticParens(renderLEQLSemanticExpr(p, expr.left), expr.left.kind == "or")+" AND "+maybeSemanticParens(renderLEQLSemanticExpr(p, expr.right), expr.right.kind == "or"), expr.parenthesize)
 	case "or":
 		return maybeSemanticParens(renderLEQLSemanticExpr(p, expr.left)+" OR "+renderLEQLSemanticExpr(p, expr.right), expr.parenthesize)
 	case "not":

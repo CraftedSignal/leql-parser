@@ -21,10 +21,11 @@ import (
 )
 
 type generatedCase struct {
-	ID       int64               `json:"id"`
-	Seed     int64               `json:"seed"`
-	Query    string              `json:"query"`
-	Expected []expectedCondition `json:"expected"`
+	ExpectedExpression *semanticExpr       `json:"-"`
+	ID                 int64               `json:"id"`
+	Seed               int64               `json:"seed"`
+	Query              string              `json:"query"`
+	Expected           []expectedCondition `json:"expected"`
 }
 
 type expectedCondition struct {
@@ -80,6 +81,7 @@ type summary struct {
 	ParserConds        int64         `json:"parser_conditions_compared"`
 	SigmaConds         int64         `json:"sigma_conditions_compared"`
 	BackConds          int64         `json:"back_conditions_compared"`
+	OracleDomain       int64         `json:"oracle_domain_errors"`
 	LEQLParseErrors    int64         `json:"leql_parse_errors"`
 	ExpectedMismatch   int64         `json:"expected_mismatch"`
 	SigmaParseErrors   int64         `json:"sigma_parse_errors"`
@@ -377,6 +379,25 @@ func processCase(tc generatedCase) runResult {
 		return result
 	}
 
+	oracle, want, err := newTruthOracle(tc.ExpectedExpression)
+	if err != nil {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: err.Error()}
+		return result
+	}
+	if leqlResult.ExpressionIncomplete {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: "incomplete LEQL expression"}
+		return result
+	}
+	oracle.nodes = 0
+	sourceTruth, err := oracle.leql(leqlResult.Expression, leqlResult.Conditions, 1)
+	if err != nil {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: err.Error()}
+		return result
+	}
+	if err = oracle.compare(want, sourceTruth); err != nil {
+		result.Failure = &failure{Stage: "expected_mismatch", Reason: err.Error()}
+		return result
+	}
 	expected := normalizeExpected(tc.Expected)
 	actualLEQL := normalizeLEQLConditions(flattenLEQLConditions(leqlResult))
 	if missing, extra := compareConditionSets(expected, actualLEQL); len(missing) > 0 || len(extra) > 0 {
@@ -408,6 +429,16 @@ func processCase(tc generatedCase) runResult {
 		return result
 	}
 
+	oracle.nodes = 0
+	sigmaTruth, err := oracle.sigma(sigmaResult.Expression, 1)
+	if err != nil {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: err.Error()}
+		return result
+	}
+	if err = oracle.compare(want, sigmaTruth); err != nil {
+		result.Failure = &failure{Stage: "sigma_mismatch", Reason: err.Error()}
+		return result
+	}
 	actualSigma := normalizeSigmaConditions(sigmaResult.Conditions)
 	if missing, extra := compareConditionSets(actualLEQL, actualSigma); len(missing) > 0 || len(extra) > 0 {
 		result.Failure = &failure{
@@ -435,6 +466,20 @@ func processCase(tc generatedCase) runResult {
 	}
 	if len(backResult.Errors) > 0 {
 		result.Failure = &failure{Stage: "back_leql_parse", Reason: "LEQL parser returned errors for back-converted LEQL", Errors: backResult.Errors}
+		return result
+	}
+	if backResult.ExpressionIncomplete {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: "incomplete back expression"}
+		return result
+	}
+	oracle.nodes = 0
+	backTruth, err := oracle.leql(backResult.Expression, backResult.Conditions, 1)
+	if err != nil {
+		result.Failure = &failure{Stage: "oracle_domain", Reason: err.Error()}
+		return result
+	}
+	if err = oracle.compare(want, backTruth); err != nil {
+		result.Failure = &failure{Stage: "back_leql_mismatch", Reason: err.Error()}
 		return result
 	}
 	actualBack := normalizeLEQLConditions(flattenLEQLConditions(backResult))
@@ -603,28 +648,57 @@ func leqlResultToSigmaYAML(id int64, result *leql.ParseResult) (string, error) {
 		Logsource: inferLogsource(conditions),
 		Detection: make(map[string]any, len(conditions)+1),
 	}
-	conditionParts := make([]string, 0, len(conditions)*2)
 	fieldSet := make(map[string]bool)
-	for i, cond := range conditions {
-		selection := leqlConditionToSigmaSelection(cond, fmt.Sprintf("selection_%06d", i))
-		rule.Detection[selection.Name] = selection.Raw
-		if len(conditionParts) > 0 {
-			op := strings.ToLower(cond.LogicalOp)
-			if op != "or" {
-				op = "and"
-			}
-			conditionParts = append(conditionParts, op)
-		}
-		ref := selection.Name
-		if selection.Negated {
-			ref = "not " + ref
-		}
-		conditionParts = append(conditionParts, ref)
+	for _, cond := range conditions {
 		if cond.Field != "" {
 			fieldSet[cond.Field] = true
 		}
 	}
-	rule.Detection["condition"] = strings.Join(conditionParts, " ")
+	if result.ExpressionIncomplete {
+		return "", fmt.Errorf("incomplete LEQL expression")
+	}
+	var walk func(*leql.ConditionExpression) (string, error)
+	walk = func(e *leql.ConditionExpression) (string, error) {
+		if e == nil {
+			return "", fmt.Errorf("missing LEQL expression")
+		}
+		switch e.Operator {
+		case leql.BooleanCondition:
+			if len(e.Children) != 0 || e.ConditionIndex < 0 || e.ConditionIndex >= len(conditions) {
+				return "", fmt.Errorf("invalid LEQL leaf")
+			}
+			cond := conditions[e.ConditionIndex]
+			if _, _, err := oracleAtoms(cond.Field, cond.Operator, cond.Value, cond.Alternatives, cond.Negated); err != nil {
+				return "", err
+			}
+			sel := leqlConditionToSigmaSelection(cond, fmt.Sprintf("selection_%06d", e.ConditionIndex))
+			rule.Detection[sel.Name] = sel.Raw
+			if sel.Negated {
+				return "(not " + sel.Name + ")", nil
+			}
+			return sel.Name, nil
+		case leql.BooleanAnd, leql.BooleanOr:
+			if len(e.Children) < 2 {
+				return "", fmt.Errorf("invalid LEQL arity")
+			}
+			parts := make([]string, 0, len(e.Children))
+			for _, ch := range e.Children {
+				p, err := walk(ch)
+				if err != nil {
+					return "", err
+				}
+				parts = append(parts, p)
+			}
+			return "(" + strings.Join(parts, " "+string(e.Operator)+" ") + ")", nil
+		default:
+			return "", fmt.Errorf("unknown LEQL operator %q", e.Operator)
+		}
+	}
+	condition, err := walk(result.Expression)
+	if err != nil {
+		return "", err
+	}
+	rule.Detection["condition"] = condition
 	for field := range fieldSet {
 		rule.Fields = append(rule.Fields, field)
 	}
@@ -674,22 +748,55 @@ func sigmaResultToLEQL(result *sigma.ParseResult) (string, error) {
 	if result == nil || len(result.Conditions) == 0 {
 		return "", fmt.Errorf("no Sigma conditions to convert")
 	}
-	parts := make([]string, 0, len(result.Conditions)*2)
-	for i, cond := range result.Conditions {
-		if i > 0 {
-			logical := strings.ToLower(cond.LogicalOp)
-			if logical != "or" {
-				logical = "and"
+	var walk func(*sigma.Expression) (string, error)
+	walk = func(e *sigma.Expression) (string, error) {
+		if e == nil {
+			return "", fmt.Errorf("missing Sigma expression")
+		}
+		switch e.Kind {
+		case sigma.ExpressionCondition:
+			if e.Condition == nil || len(e.Children) != 0 || e.Threshold != 0 {
+				return "", fmt.Errorf("invalid Sigma leaf")
 			}
-			parts = append(parts, logical)
+			c := *e.Condition
+			switch c.Operator {
+			case "=", "contains", "startswith", "endswith", ">", ">=", "<", "<=", "keyword":
+			default:
+				return "", fmt.Errorf("unsupported Sigma operator %q", c.Operator)
+			}
+			value := sigmaConditionToLEQL(c)
+			if c.Negated {
+				return "NOT (" + value + ")", nil
+			}
+			return value, nil
+		case sigma.ExpressionNot:
+			if e.Condition != nil || len(e.Children) != 1 || e.Threshold != 0 {
+				return "", fmt.Errorf("invalid Sigma not")
+			}
+			v, err := walk(e.Children[0])
+			return "NOT (" + v + ")", err
+		case sigma.ExpressionAnd, sigma.ExpressionOr:
+			if e.Condition != nil || len(e.Children) < 2 || e.Threshold != 0 {
+				return "", fmt.Errorf("invalid Sigma group")
+			}
+			parts := make([]string, 0, len(e.Children))
+			for _, ch := range e.Children {
+				v, err := walk(ch)
+				if err != nil {
+					return "", err
+				}
+				parts = append(parts, v)
+			}
+			return "(" + strings.Join(parts, " "+string(e.Kind)+" ") + ")", nil
+		default:
+			return "", fmt.Errorf("unsupported Sigma expression %q", e.Kind)
 		}
-		expr := sigmaConditionToLEQL(cond)
-		if cond.Negated {
-			expr = "NOT " + expr
-		}
-		parts = append(parts, expr)
 	}
-	return "where(" + strings.Join(parts, " ") + ")", nil
+	value, err := walk(result.Expression)
+	if err != nil {
+		return "", err
+	}
+	return "where(" + value + ")", nil
 }
 
 func sigmaConditionToLEQL(cond sigma.Condition) string {
@@ -734,7 +841,7 @@ func sigmaConditionToLEQL(cond sigma.Condition) string {
 			return fmt.Sprintf("%s <= %s", cond.Field, formatLEQLValue(v))
 		})
 	default:
-		return fmt.Sprintf("%s = %s", cond.Field, formatLEQLValue(first(values)))
+		return ""
 	}
 }
 
@@ -1089,6 +1196,8 @@ func (w *failureWriter) close() error {
 
 func countFailureStage(s *summary, stage string) {
 	switch stage {
+	case "oracle_domain":
+		s.OracleDomain++
 	case "leql_parse":
 		s.LEQLParseErrors++
 	case "expected_mismatch":
@@ -1122,8 +1231,8 @@ func printSummary(s summary, corpusPath, failPath string, failureRecords int) {
 	fmt.Printf("generated=%d passed=%d failed=%d duplicates=%d duration=%s\n", s.Total, s.Passed, s.Failed, s.DuplicateQueries, s.Duration)
 	fmt.Printf("assertions: parser_oracle=%d sigma=%d back_conversion=%d\n", s.ParserOracleCheck, s.SigmaCheck, s.BackCheck)
 	fmt.Printf("conditions compared: expected=%d parser=%d sigma=%d back=%d\n", s.ExpectedConds, s.ParserConds, s.SigmaConds, s.BackConds)
-	fmt.Printf("failures: leql_parse=%d expected_mismatch=%d sigma_parse=%d sigma_mismatch=%d back_leql_parse=%d back_leql_mismatch=%d\n",
-		s.LEQLParseErrors, s.ExpectedMismatch, s.SigmaParseErrors, s.SigmaMismatch, s.BackLEQLParseError, s.BackLEQLMismatch)
+	fmt.Printf("failures: oracle_domain=%d leql_parse=%d expected_mismatch=%d sigma_parse=%d sigma_mismatch=%d back_leql_parse=%d back_leql_mismatch=%d\n",
+		s.OracleDomain, s.LEQLParseErrors, s.ExpectedMismatch, s.SigmaParseErrors, s.SigmaMismatch, s.BackLEQLParseError, s.BackLEQLMismatch)
 	if corpusPath != "" {
 		fmt.Printf("verified corpus: %s\n", corpusPath)
 	}
