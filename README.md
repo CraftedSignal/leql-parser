@@ -315,3 +315,10 @@ shared nodes, cycles, depth above 64, more than 4096 structural/operand items, o
 more than 128 KiB of inspected condition metadata fail closed.
 
 This follows Rapid7's documented [Boolean precedence and IN-as-OR semantics](https://docs.rapid7.com/insightidr/components-for-building-a-query/).
+
+## Building and testing
+
+Bare `make` and `make build` compile the root parser and nested generated-corpus
+modules without running tests or the generator. Bare `make` previously ran the
+root race suite; explicit `make test` and `make all` preserve that test behavior.
+Compiling the nested tool does not run its tests or replace its separate CI checks.
