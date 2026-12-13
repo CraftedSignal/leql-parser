@@ -324,3 +324,19 @@ Bare `make` and `make build` compile the root parser and nested generated-corpus
 modules without running tests or the generator. Bare `make` previously ran the
 root race suite; explicit `make test` and `make all` preserve that test behavior.
 Compiling the nested tool does not run its tests or replace its separate CI checks.
+
+### Native corpus inventory report
+
+The frozen inventory covers every occurrence in `testdata/corpus.json` (735, 717 distinct inputs), `testdata/rapid7_docs_corpus.json` (269, 267 distinct), and `testdata/scraped_queries.json` (275, 262 distinct). These sources overlap: 1,279 occurrences represent 730 distinct exact inputs. The mixed corpus includes synthetic examples, upstream versions are unpinned, and some copies were modified. All classifications and provenance remain unresolved; the seven documentation exclusions and scraped entries 5, 151 and 235 remain visible. Generated Sigma conversions and generated stress corpora are separate and excluded.
+
+Each occurrence runs through `ExtractConditions` and `AnalyzeQuery`; the JSONL retains each complete native result. A clean grammar parse checks original input through the grammar's EOF and lexer/parser error listeners, but does not establish vendor semantics. Independent per-input correctness is unverified. Inventory integrity checks exact source hashes, occurrence/API cells, and internal failures; a passing inventory gate is not a support claim. Strict readiness remains failing until diagnostics, classification, provenance and independent expectations are resolved. Existing authored corpus assertions remain separate.
+
+To reproduce, use the verifier from parser-testkit at `6de9bad1efe5ab5aa4bea1d77b634c13bfed27d6`:
+
+```sh
+mkdir -p compatibility
+GOWORK=off GOFLAGS=-mod=readonly LEQL_COMPATIBILITY_RESULTS=compatibility/results.jsonl go test -run '^TestCompatibilityReport$' -count=1 .
+python3 /path/to/parser-testkit/scripts/compatibility_report.py --root . --manifest .github/real-query-corpus.json --results compatibility/results.jsonl --output compatibility/report.json --revision "$(git rev-parse HEAD)" --gate inventory
+```
+
+Use `--gate strict` to assess readiness; it currently fails.

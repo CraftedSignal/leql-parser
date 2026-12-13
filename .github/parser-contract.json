@@ -6,7 +6,7 @@
     "cmd/generated-corpus/go.mod"
   ],
   "evidence_files": {
-    "README.md": "5ddb0ef059cfc00ead39eaba6c61cc02e71939761963bc5d034b9a0517bc70ec",
+    "README.md": "2675dbc919beb1e9b324012215553b1bf95bd2212dea29284b308ce40cb5814c",
     "boolean_oracle_test.go": "11adabd599ed4ee5062c533fb832352ca0e3fcbc5f31268e5762e007123e3de6",
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
@@ -20,11 +20,13 @@
     "all_string_operators_test.go": "ea3d73d26525eee2e891a4030e8d59876e8b4c11bf709bf9e585f50d87f78ec1",
     "fuzz_recovery_test.go": "5345be986f65e5a67c18e284e998ff74551e5ae776b32856d05e6f40309ce252",
     "fuzz_test.go": "5eee40a2f07ee79d810b300ce06e2d32aaf1112294b2b8aaaae38061f8cde637",
-    ".github/workflows/test.yml": "7f269b1c2c069d95bbe6d81547cbbb3fd36fb68f19047d58dc401a92e4373b1d",
+    ".github/workflows/test.yml": "690f577d8f10170821fadcf8b52b39785b592400bfd66f16714f80b039123215",
     "cmd/generated-corpus/go.mod": "da24bedebe04935999d88172e09c3336da2cbd51871b0d82bb629c14db9c1569",
     "cmd/generated-corpus/go.sum": "b5af72598fc74f5342740a56cef07d51e5b6dbd76f904346d328a40deca01b65",
     "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764",
-    "cmd/generated-corpus/boolean_oracle_test.go": "dfd72b513ae1d0c4c9b6121080769bca74d59bae7d5607d7e78d99ab6a4af436"
+    "cmd/generated-corpus/boolean_oracle_test.go": "dfd72b513ae1d0c4c9b6121080769bca74d59bae7d5607d7e78d99ab6a4af436",
+    "compatibility_report_test.go": "aabfbbf6ac074e059ab279d64bcb3a63e65f42b0b39770c18c8342705c0f7832",
+    ".github/real-query-corpus.json": "ace26ed31d9e2ea7707c722fa321712f238f7a3603cd530ed3fce2eb893a641c"
   },
   "capabilities": [
     {
@@ -281,7 +283,7 @@
         "shape",
         "robustness"
       ],
-      "remaining_gap": "Default extraction and fixed nonempty KnownFields analysis are mutation-reachable; recovered internal panics are mutation failures, while expected syntax, cancellation and limit diagnostics remain valid outcomes. Authored seed checks establish bounded shape, not backend execution equivalence. Recovery fixtures inject only at public budget construction, not within conversion; mutation reachability does not establish hard resource isolation. The generated tool checks bounded Boolean assignments over canonical abstract atoms; case/escape projection, backend execution and vendor equivalence remain outside that guarantee. Larger generated trees may fail oracle_domain."
+      "remaining_gap": "Default extraction and fixed nonempty KnownFields analysis are mutation-reachable; recovered internal panics are mutation failures, while expected syntax, cancellation and limit diagnostics remain valid outcomes. Authored seed checks establish bounded shape, not backend execution equivalence. Recovery fixtures inject only at public budget construction, not within conversion; mutation reachability does not establish hard resource isolation. The generated tool checks bounded Boolean assignments over canonical abstract atoms; case/escape projection, backend execution and vendor equivalence remain outside that guarantee. Larger generated trees may fail oracle_domain. Native corpus inventory executes two APIs per occurrence and checks integrity; unresolved provenance, classifications and independent expectations prevent a support claim."
     }
   ],
   "fuzz_targets": [
