@@ -9,6 +9,24 @@ func (e *conditionExtractor) validateVariableScopes(tree antlr.Tree, inWhere boo
 	if _, ok := tree.(*WhereClauseContext); ok {
 		inWhere = true
 	}
+	if value, ok := tree.(*ValueContext); ok && inWhere && value.VARIABLE() != nil {
+		owner := value.GetParent()
+		switch owner.(type) {
+		case *NocaseValueContext, *IpValueContext:
+			owner = owner.GetParent()
+		}
+		if predicate, ok := owner.(interface {
+			ComparisonOp() IComparisonOpContext
+			BangOrderingOp() IBangOrderingOpContext
+		}); ok {
+			op, _ := predicateComparison(predicate, false)
+			switch op {
+			case "<", "<=", ">", ">=":
+				e.budget.reserveOutput(1)
+				e.errors = append(e.errors, "variable reference is not supported with ordering operator "+op+": "+value.VARIABLE().GetText())
+			}
+		}
+	}
 	if terminal, ok := tree.(antlr.TerminalNode); ok {
 		token := terminal.GetSymbol()
 		if token != nil && token.GetTokenType() == LEQLParserVARIABLE && !inWhere {
