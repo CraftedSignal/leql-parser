@@ -79,7 +79,7 @@ func TestAllStringOperatorsMatchExplicitAnd(t *testing.T) {
 }
 
 func TestAllStringOperatorRestrictions(t *testing.T) {
-	for _, q := range []string{`where(ALL() CONTAINS "x")`, `where(ALL(a,) CONTAINS "x")`, `where(ALL(a,b) CONTAINS-ANY [])`, `where(ALL(a,b) CONTAINS-ANY [/x/])`, `where(ALL(a,b) CONTAINS NOCASE("x"))`, `where(ALL(a,b) NOT CONTAINS "x")`} {
+	for _, q := range []string{`where(ALL() CONTAINS "x")`, `where(ALL(a) CONTAINS "x")`, `where(ALL(a,) CONTAINS "x")`, `where(ALL(a,b) CONTAINS-ANY [])`, `where(ALL(a,b) CONTAINS-ANY [/x/])`, `where(ALL(a,b) CONTAINS NOCASE("x"))`, `where(ALL(a,b) NOT CONTAINS "x")`} {
 		for i, r := range allStringAPIResults(q) {
 			if len(r.parsed.Errors) == 0 || len(r.semantic.Errors) == 0 {
 				t.Errorf("API%d accepted unsupported/malformed %s", i, q)

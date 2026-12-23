@@ -102,7 +102,7 @@ fieldList
 
 // ALL(field1, field2) = AND logic for compound keys
 allFieldList
-    : ALL_FUNC LPAREN fieldName (COMMA fieldName)* RPAREN
+    : ALL_FUNC LPAREN fieldName COMMA fieldName (COMMA fieldName)* RPAREN
     ;
 
 // Field name: simple or dotted path, optionally quoted
