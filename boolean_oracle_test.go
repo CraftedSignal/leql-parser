@@ -130,3 +130,110 @@ func evalSemanticTruth(t *testing.T, expr *SemanticExpression, event map[string]
 		return false
 	}
 }
+
+// TestRetainedPositiveStringEqualityAgainstIndependentRows checks the public
+// extraction and semantic APIs against the documented Rapid7 query. The event
+// rows and expected results are authored independently of either expression
+// tree; this covers only present scalar string values and positive equality.
+func TestRetainedPositiveStringEqualityAgainstIndependentRows(t *testing.T) {
+	const query = `where((city = London OR city = Dublin) AND action = login)`
+	rows := []struct {
+		event map[string]string
+		want  bool
+	}{
+		{map[string]string{"city": "London", "action": "login"}, true},
+		{map[string]string{"city": "Dublin", "action": "logout"}, false},
+		{map[string]string{"city": "Dublin", "action": "login"}, true},
+		{map[string]string{"city": "Paris", "action": "login"}, false},
+		{map[string]string{"city": "London", "action": "logout"}, false},
+	}
+
+	parsed := ExtractConditions(query)
+	if len(parsed.Errors) != 0 || parsed.ExpressionIncomplete || parsed.Expression == nil || len(parsed.Conditions) != 3 {
+		t.Fatalf("incomplete or failed extraction: %+v", parsed)
+	}
+	semantic := AnalyzeQuery(query)
+	if len(semantic.Errors) != 0 || semantic.ExpressionIncomplete || semantic.Expression == nil || len(semantic.Conditions) != 3 {
+		t.Fatalf("incomplete or failed semantic analysis: %+v", semantic)
+	}
+
+	for i, row := range rows {
+		if got := evalParsedStrings(t, parsed.Expression, parsed.Conditions, row.event); got != row.want {
+			t.Errorf("row %d extraction: got %v, want %v (event=%v)", i, got, row.want, row.event)
+		}
+		if got := evalSemanticStrings(t, semantic.Expression, row.event); got != row.want {
+			t.Errorf("row %d semantic: got %v, want %v (event=%v)", i, got, row.want, row.event)
+		}
+	}
+}
+
+func evalStringEquality(t *testing.T, condition *Condition, event map[string]string) bool {
+	t.Helper()
+	if condition == nil || condition.Operator != "=" || condition.Negated || condition.RHS == nil || condition.RHS.Kind != OperandString || condition.RHS.Wrapper != "" || len(condition.RHS.Items) != 0 {
+		t.Fatalf("unexpected oracle condition (only positive string equality is modeled): %+v", condition)
+	}
+	left, ok := event[condition.Field]
+	if !ok {
+		t.Fatalf("unknown oracle field: %+v", condition)
+	}
+	return left == condition.RHS.Value
+}
+
+func evalParsedStrings(t *testing.T, expr *ConditionExpression, conditions []Condition, event map[string]string) bool {
+	t.Helper()
+	if expr == nil {
+		t.Fatal("nil extraction expression")
+	}
+	switch expr.Operator {
+	case BooleanCondition:
+		if expr.ConditionIndex < 0 || expr.ConditionIndex >= len(conditions) {
+			t.Fatalf("invalid condition index: %+v", expr)
+		}
+		return evalStringEquality(t, &conditions[expr.ConditionIndex], event)
+	case BooleanAnd, BooleanOr:
+		if len(expr.Children) < 2 {
+			t.Fatalf("invalid compound expression: %+v", expr)
+		}
+		result := expr.Operator == BooleanAnd
+		for _, child := range expr.Children {
+			value := evalParsedStrings(t, child, conditions, event)
+			if expr.Operator == BooleanAnd {
+				result = result && value
+			} else {
+				result = result || value
+			}
+		}
+		return result
+	default:
+		t.Fatalf("unexpected extraction expression: %+v", expr)
+		return false
+	}
+}
+
+func evalSemanticStrings(t *testing.T, expr *SemanticExpression, event map[string]string) bool {
+	t.Helper()
+	if expr == nil {
+		t.Fatal("nil semantic expression")
+	}
+	switch expr.Operator {
+	case BooleanCondition:
+		return evalStringEquality(t, expr.Condition, event)
+	case BooleanAnd, BooleanOr:
+		if len(expr.Children) < 2 {
+			t.Fatalf("invalid compound expression: %+v", expr)
+		}
+		result := expr.Operator == BooleanAnd
+		for _, child := range expr.Children {
+			value := evalSemanticStrings(t, child, event)
+			if expr.Operator == BooleanAnd {
+				result = result && value
+			} else {
+				result = result || value
+			}
+		}
+		return result
+	default:
+		t.Fatalf("unexpected semantic expression: %+v", expr)
+		return false
+	}
+}
