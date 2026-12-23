@@ -33,7 +33,7 @@
       "id": "leql.boolean-literals",
       "contract": "Extraction and analysis preserve LEQL Boolean structure and typed literal roles without claiming backend coercion or missing/null behavior.",
       "declared_status": "supported",
-      "doc_ref": "README.md:148-170 Typed comparison operands; 304-317 event-type inference",
+      "doc_ref": "README.md:148-170 Typed comparison operands; 304-317 event-type inference; Rapid7 Components for Building a Query (grouped city/action example)",
       "evidence": [
         {
           "path": "boolean_oracle_test.go",
@@ -44,13 +44,18 @@
           "path": "boolean_oracle_test.go",
           "symbol": "evalTruthCondition",
           "what_it_asserts": "Requires equality leaves to retain string typed RHS yes and evaluates leaf polarity."
+        },
+        {
+          "path": "boolean_oracle_test.go",
+          "symbol": "TestRetainedPositiveStringEqualityAgainstIndependentRows",
+          "what_it_asserts": "Checks the retained Rapid7 grouped city equality OR under action equality AND query against five independently authored present scalar-string rows through complete public extraction and semantic-analysis outputs; evaluator accepts only positive string equality leaves and grouped AND/OR."
         }
       ],
       "evidence_strength": [
         "semantic",
         "shape"
       ],
-      "remaining_gap": "The inspected oracle uses present scalar strings and equality; numeric, null, regex/IP and runtime coercion semantics are outside its modeled domain."
+      "remaining_gap": "The independent oracle covers present scalar strings, positive equality and grouped AND/OR. Negation, inequality, null/missing behavior, numeric, regex/IP and runtime coercion semantics remain outside its modeled domain."
     },
     {
       "id": "leql.aggregation-projection",
