@@ -6,7 +6,7 @@
     "cmd/generated-corpus/go.mod"
   ],
   "evidence_files": {
-    "README.md": "c2949861490b3ac586b312a6cfe04a290a035f055bb4a9d117bc45cc2f717eec",
+    "README.md": "71942f0b5d88411ae0b483def576445a0aed12c1d8bebf1df1498f7300192e4c",
     "boolean_oracle_test.go": "087aeffcd940a98ac86a7a041bc5b1a79200bec7ee90f5b4507d35d15bbb0e41",
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
@@ -17,7 +17,7 @@
     "having_metadata_test.go": "87571c7b07ae32afe98e375b8b97902c0bf7169c3faab869bcd38b819ee7c42c",
     "expression_completeness_test.go": "f43732729b33ade12b8e2de9b620d555ef32e90c9456a298b3d12b5fa150a0e1",
     "native_syntax_diagnostics_contract_test.go": "d0b085551f4d236f1afff86fdf384d16616e334bfcb4d459e26d8854b8d9b7a3",
-    "testdata/native_syntax_diagnostics_expectations.json": "ae87f66b726e8b078ce42bd2c7a4879ed2e19138cebb8a68ed913a6eaa955303",
+    "testdata/native_syntax_diagnostics_expectations.json": "bfa1056578fe0d7d4cebba7c7c85174d9b6644f0b4136f965f865b676b6e8d25",
     "variable_scope_test.go": "38e5f825d36b2a6da64ca54fde22cb50f75a3d85dfc5491e0bd7f4e0e1753334",
     "all_string_operators_test.go": "ea3d73d26525eee2e891a4030e8d59876e8b4c11bf709bf9e585f50d87f78ec1",
     "fuzz_recovery_test.go": "5345be986f65e5a67c18e284e998ff74551e5ae776b32856d05e6f40309ce252",
@@ -28,7 +28,8 @@
     "variable_ordering_test.go": "bb94bfda5f109c1d515c61377d74ea6c282902fac61e127b9b15f3acd16b4764",
     "cmd/generated-corpus/boolean_oracle_test.go": "dfd72b513ae1d0c4c9b6121080769bca74d59bae7d5607d7e78d99ab6a4af436",
     "compatibility_report_test.go": "aabfbbf6ac074e059ab279d64bcb3a63e65f42b0b39770c18c8342705c0f7832",
-    ".github/real-query-corpus.json": "d109b79b1e01ef7f9c4bea91010855a58a7fb94774fa16d582a9bae58769f93c"
+    ".github/real-query-corpus.json": "d109b79b1e01ef7f9c4bea91010855a58a7fb94774fa16d582a9bae58769f93c",
+    "all_key_cardinality_fact_test.go": "c01a989b74f87aac7a2d93d171e48c9431541fd125a3f54766a9d7a09578b208"
   },
   "capabilities": [
     {
@@ -110,7 +111,7 @@
       "id": "leql.completeness",
       "contract": "Damaged source filters withhold the combined expression, while independently malformed clauses withhold their own structured metadata and retain diagnostics.",
       "declared_status": "supported",
-      "doc_ref": "README.md:29-56 Incomplete input-filter structure; 60-66 Native syntax diagnostics; 239-242 Calculation metadata; 269-281 Projection, sorting, and limit metadata",
+      "doc_ref": "README.md:29-56 Incomplete input-filter structure; 60-66 Native syntax diagnostics; 132-149 Compound string predicates; 239-242 Calculation metadata; 269-281 Projection, sorting, and limit metadata",
       "evidence": [
         {
           "path": "native_syntax_diagnostics_contract_test.go",
@@ -136,6 +137,21 @@
           "path": "expression_completeness_test.go",
           "symbol": "TestIncompleteExpressionJSONCannotTriggerSemanticFallback",
           "what_it_asserts": "An incomplete JSON extraction cannot rebuild a semantic expression from flat conditions."
+        },
+        {
+          "path": "all_key_cardinality_fact_test.go",
+          "symbol": "TestAllKeyCardinalityPositiveFactAcrossVisitorFamilies",
+          "what_it_asserts": "Across extraction, semantic, context and options APIs, completed singleton ALL predicates in all six visitor families publish the positive typed cardinality fact, one stable error and incomplete-expression withholding; valid multi-key and quoted-comma controls retain typed conditions."
+        },
+        {
+          "path": "all_key_cardinality_fact_test.go",
+          "symbol": "TestAllKeyCardinalityIsClauseLocalForFromSelection",
+          "what_it_asserts": "A rejected ALL predicate within FROM retains surviving FROM conditions while withholding that FROM expression, and a later WHERE rejection does not erase a valid FROM expression across public API variants."
+        },
+        {
+          "path": "all_key_cardinality_fact_test.go",
+          "symbol": "TestAllKeyCardinalityRecoveryDoesNotAssertPositiveFact",
+          "what_it_asserts": "Across public API variants, empty, trailing, draft and missing-RHS ALL recovery retains actual parser failure callbacks, does not claim cardinality, and emits no semantic arity error."
         }
       ],
       "evidence_strength": [

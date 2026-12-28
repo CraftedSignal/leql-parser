@@ -100,9 +100,10 @@ fieldList
     : fieldName (COMMA fieldName)*
     ;
 
-// ALL(field1, field2) = AND logic for compound keys
+// ALL(field1, field2, ...) = AND logic for compound keys. Minimum cardinality
+// is checked against the complete typed predicate during extraction.
 allFieldList
-    : ALL_FUNC LPAREN fieldName COMMA fieldName (COMMA fieldName)* RPAREN
+    : ALL_FUNC LPAREN fieldName (COMMA fieldName)* RPAREN
     ;
 
 // Field name: simple or dotted path, optionally quoted

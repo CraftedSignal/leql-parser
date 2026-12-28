@@ -79,8 +79,9 @@ type ParseResult struct {
 	// ExpressionIncomplete means FROM/WHERE structure is damaged or syntax
 	// damage cannot be confidently assigned to a non-source clause. Conditions remain best-effort; Expression is withheld. This is
 	// not a general validity flag: callers must still inspect Errors.
-	ExpressionIncomplete bool               `json:"expression_incomplete,omitempty"`
-	SyntaxDiagnostics    []SyntaxDiagnostic `json:"syntax_diagnostics,omitempty"`
+	ExpressionIncomplete      bool               `json:"expression_incomplete,omitempty"`
+	AllKeyCardinalityRejected bool               `json:"all_key_cardinality_rejected,omitempty"`
+	SyntaxDiagnostics         []SyntaxDiagnostic `json:"syntax_diagnostics,omitempty"`
 	// Loose preserves the trailing WHERE modifier; FROM conditions remain strict.
 	Loose          bool                 `json:"loose,omitempty"`
 	Conditions     []Condition          `json:"conditions"`
@@ -128,22 +129,23 @@ type conditionExtractor struct {
 	lexicalDamage      []sourceSpan
 	sourceSyntaxDamage map[antlr.ParserRuleContext]bool
 	*BaseLEQLParserVisitor
-	conditions           []Condition
-	expression           *ConditionExpression
-	from                 *FromSelection
-	expressionIncomplete bool
-	groupByFields        []string
-	computedFields       map[string]string
-	having               *HavingPredicate
-	timeslice            *Timeslice
-	projections          []Projection
-	sort                 []SortSpecification
-	limitValues          []string
-	commands             []string
-	errors               []string
-	currentLogicalOp     string
-	negated              bool
-	loose                bool
+	conditions                  []Condition
+	expression                  *ConditionExpression
+	from                        *FromSelection
+	expressionIncomplete        bool
+	groupByFields               []string
+	computedFields              map[string]string
+	having                      *HavingPredicate
+	timeslice                   *Timeslice
+	projections                 []Projection
+	sort                        []SortSpecification
+	limitValues                 []string
+	commands                    []string
+	errors                      []string
+	allKeyCardinalityRejections int
+	currentLogicalOp            string
+	negated                     bool
+	loose                       bool
 }
 
 // errorListener collects parse errors
@@ -327,22 +329,23 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 	budget.check()
 
 	return &ParseResult{
-		Loose:                extractor.loose,
-		Conditions:           extractor.conditions,
-		Expression:           extractor.expression,
-		From:                 extractor.from,
-		ExpressionIncomplete: extractor.expressionIncomplete,
-		SyntaxDiagnostics:    mergeSyntaxDiagnostics(lexerErrors.syntaxDiagnostics, parserErrors.syntaxDiagnostics, budget),
-		GroupByFields:        extractor.groupByFields,
-		ComputedFields:       extractor.computedFields,
-		Having:               extractor.having,
-		Timeslice:            extractor.timeslice,
-		Projections:          extractor.projections,
-		Sort:                 extractor.sort,
-		LimitValues:          extractor.limitValues,
-		Commands:             extractor.commands,
-		Joins:                nil,
-		Errors:               allErrors,
+		Loose:                     extractor.loose,
+		Conditions:                extractor.conditions,
+		Expression:                extractor.expression,
+		From:                      extractor.from,
+		ExpressionIncomplete:      extractor.expressionIncomplete,
+		AllKeyCardinalityRejected: extractor.allKeyCardinalityRejections > 0,
+		SyntaxDiagnostics:         mergeSyntaxDiagnostics(lexerErrors.syntaxDiagnostics, parserErrors.syntaxDiagnostics, budget),
+		GroupByFields:             extractor.groupByFields,
+		ComputedFields:            extractor.computedFields,
+		Having:                    extractor.having,
+		Timeslice:                 extractor.timeslice,
+		Projections:               extractor.projections,
+		Sort:                      extractor.sort,
+		LimitValues:               extractor.limitValues,
+		Commands:                  extractor.commands,
+		Joins:                     nil,
+		Errors:                    allErrors,
 	}
 }
 
@@ -505,13 +508,17 @@ func (e *conditionExtractor) visitFromClause(ctx *FromClauseContext) {
 	}
 	if ctx.Expression() != nil {
 		start := len(e.conditions)
+		rejectedBefore := e.allKeyCardinalityRejections
 		expression := e.buildExpression(ctx.Expression().(antlr.ParseTree))
+		clauseRejected := e.allKeyCardinalityRejections > rejectedBefore
 		e.mergeClauseExpression(expression)
-		if intact && expression != nil && len(e.conditions) > start {
+		if intact && len(e.conditions) > start && (expression != nil || clauseRejected) {
 			e.budget.reserveOutput(1)
 			e.from = &FromSelection{
 				Conditions: cloneSemanticConditions(e.conditions[start:], e.budget),
-				Expression: cloneConditionExpressionOffset(expression, -start, e.budget),
+			}
+			if expression != nil && !clauseRejected {
+				e.from.Expression = cloneConditionExpressionOffset(expression, -start, e.budget)
 			}
 		}
 	}
@@ -1269,8 +1276,12 @@ func (e *conditionExtractor) visitAllFieldsIpCondition(ctx *AllFieldsIpCondition
 	if ctx.AllFieldList() == nil || (ctx.ComparisonOp() == nil && ctx.BangOrderingOp() == nil) || ctx.IpValue() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator, negated := predicateComparison(ctx, e.negated)
-	e.addIPConditions(extractAllFieldNames(ctx.AllFieldList()), operator, ctx.IpValue(), negated, "AND")
+	e.addIPConditions(fields, operator, ctx.IpValue(), negated, "AND")
 }
 
 func (e *conditionExtractor) addIPConditions(fields []string, operator string, value IIpValueContext, negated bool, fieldLogicalOp string) {
@@ -1319,44 +1330,64 @@ func (e *conditionExtractor) visitAllFieldsComparisonCondition(ctx *AllFieldsCom
 	if ctx.AllFieldList() == nil || (ctx.ComparisonOp() == nil && ctx.BangOrderingOp() == nil) || ctx.Value() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator, negated := predicateComparison(ctx, e.negated)
-	e.addFieldValueConditions(extractAllFieldNames(ctx.AllFieldList()), operator, ctx.Value(), negated, "AND")
+	e.addFieldValueConditions(fields, operator, ctx.Value(), negated, "AND")
 }
 
 func (e *conditionExtractor) visitAllFieldsSetCondition(ctx *AllFieldsSetConditionContext) {
 	if ctx.AllFieldList() == nil || ctx.SetOp() == nil || ctx.ValueList() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator := cidrSetOperator(extractSetOp(ctx.SetOp()), ctx.ValueList())
 	rhs := listOperand(ctx.ValueList(), e.budget)
-	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
+	e.addOperandConditions(fields, operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
 }
 
 func (e *conditionExtractor) visitAllFieldsStringCondition(ctx *AllFieldsStringConditionContext) {
 	if ctx.AllFieldList() == nil || ctx.StringOp() == nil || ctx.Value() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator := extractStringOp(ctx.StringOp())
-	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, valueOperand(ctx.Value(), operator, e.budget), e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
+	e.addOperandConditions(fields, operator, valueOperand(ctx.Value(), operator, e.budget), e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
 }
 
 func (e *conditionExtractor) visitAllFieldsListStringCondition(ctx *AllFieldsListStringConditionContext) {
 	if ctx.AllFieldList() == nil || ctx.ListStringOp() == nil || ctx.ValueList() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator := extractListStringOp(ctx.ListStringOp())
 	rhs := listOperand(ctx.ValueList(), e.budget)
-	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
+	e.addOperandConditions(fields, operator, rhs, e.negated, "AND", leqlOperatorIsCaseInsensitive(operator), "")
 }
 
 func (e *conditionExtractor) visitAllFieldsNocaseCondition(ctx *AllFieldsNocaseConditionContext) {
 	if ctx.AllFieldList() == nil || (ctx.ComparisonOp() == nil && ctx.BangOrderingOp() == nil) || ctx.NocaseValue() == nil {
 		return
 	}
+	fields, ok := e.allFieldNamesForCondition(ctx, ctx.AllFieldList())
+	if !ok {
+		return
+	}
 	operator, negated := predicateComparison(ctx, e.negated)
 	rhs := valueOperand(ctx.NocaseValue().Value(), "", e.budget)
 	rhs.Wrapper = OperandNoCase
-	e.addOperandConditions(extractAllFieldNames(ctx.AllFieldList()), operator, rhs, negated, "AND", !isKeyComparison(operator), "")
+	e.addOperandConditions(fields, operator, rhs, negated, "AND", !isKeyComparison(operator), "")
 }
 
 func (e *conditionExtractor) visitFieldExistsCondition(ctx *FieldExistsConditionContext) {
@@ -1589,6 +1620,50 @@ func extractAllFieldNames(ctx IAllFieldListContext) []string {
 		fields = append(fields, stripQuotes(fn.GetText()))
 	}
 	return fields
+}
+
+// allFieldNamesForCondition is the single admission point for ALL predicates.
+// A cardinality fact requires the typed ALL list and its complete containing
+// predicate to be authored and recovery-free; recovered structure remains on
+// the parser-diagnostic path.
+func (e *conditionExtractor) allFieldNamesForCondition(condition antlr.ParserRuleContext, list IAllFieldListContext) ([]string, bool) {
+	if condition == nil || list == nil {
+		return nil, false
+	}
+	if _, ok := list.(*AllFieldListContext); !ok || e.sourceSyntaxDamage[condition] || e.hasRecoveryNode(condition) || e.hasLexicalDamage(condition) || !e.allTokensAuthored(condition) {
+		return nil, false
+	}
+	fields := extractAllFieldNames(list)
+	if len(fields) == 0 {
+		return nil, false
+	}
+	if len(fields) == 1 {
+		e.allKeyCardinalityRejections++
+		e.expressionIncomplete = true
+		e.budget.reserveOutput(1)
+		e.errors = append(e.errors, "ALL requires at least two keys")
+		return nil, false
+	}
+	return fields, true
+}
+
+// allTokensAuthored is limited to the already typed ALL condition subtree and
+// prevents inserted ANTLR recovery tokens from supporting a positive fact.
+func (e *conditionExtractor) allTokensAuthored(tree antlr.Tree) bool {
+	stack := []antlr.Tree{tree}
+	for len(stack) > 0 {
+		e.budget.step()
+		node := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if terminal, ok := node.(antlr.TerminalNode); ok {
+			if terminal.GetSymbol() == nil || terminal.GetSymbol().GetTokenIndex() < 0 {
+				return false
+			}
+			continue
+		}
+		stack = append(stack, node.GetChildren()...)
+	}
+	return true
 }
 
 // extractComparisonOp returns the operator string from a comparisonOp context.
