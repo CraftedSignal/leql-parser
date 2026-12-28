@@ -140,6 +140,13 @@ Each field retains its typed operand and case flag. An explicit outer
 it is not equivalent to requiring every field's predicate to fail.
 IP wrappers also accept ALL keys, such as `ALL(source_address,destination_address) = IP(10.0.0.0/8)`,
 which preserves the conjunction of the two CIDR predicates and their typed operands.
+ALL requires at least two keys. A completed singleton such as
+`where(ALL(user)="admin")` returns the stable error `ALL requires at least two keys`,
+sets `AllKeyCardinalityRejected` (`all_key_cardinality_rejected` in JSON), and
+withholds the authoritative input-filter expression. This fact is emitted only
+for a complete authored ALL predicate; recovered syntax retains its native
+parser diagnostics. It describes the parser's bounded source constraint, not
+backend execution behavior.
 Postfix `ALL(...) NOT ...` forms remain unsupported because their distribution
 is not established here. Existing comma-key OR and ALL-key IN behavior is
 unchanged. See Rapid7's [compound-key rule](https://docs.rapid7.com/insightidr/components-for-building-a-query/#compound-keys).

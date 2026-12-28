@@ -2,19 +2,13 @@
   "contract": "native lexer/parser callback metadata; source coordinates are 1-based decoded-rune coordinates",
   "cases": [
     {
-      "name": "single-key ALL is rejected by grammar",
+      "name": "single-key ALL is rejected by native cardinality",
       "query": "where(ALL(a)=\"x\")",
       "legacy_errors": [
-        "no viable alternative at input 'ALL(a)'",
-        "mismatched input '=' expecting {')', ','}",
-        "expected whitespace between implicit expressions at 1:9",
-        "expected whitespace between implicit expressions at 1:6"
+        "ALL requires at least two keys"
       ],
       "expression_incomplete": true,
-      "diagnostics": [
-        {"kind":"parser","line":1,"column":12,"message":"no viable alternative at input 'ALL(a)'"},
-        {"kind":"parser","line":1,"column":13,"message":"mismatched input '=' expecting {')', ','}"}
-      ]
+      "diagnostics": []
     },
     {
       "name": "two-key ALL is accepted by grammar",
@@ -36,31 +30,19 @@
       "name": "parser coordinate after newline and Unicode",
       "query": "select(\"中😀\")\nwhere(ALL(a)=\"x\")",
       "legacy_errors": [
-        "no viable alternative at input 'ALL(a)'",
-        "mismatched input '=' expecting {')', ','}",
-        "expected whitespace between implicit expressions at 2:9",
-        "expected whitespace between implicit expressions at 2:6"
+        "ALL requires at least two keys"
       ],
       "expression_incomplete": true,
-      "diagnostics": [
-        {"kind":"parser","line":2,"column":12,"message":"no viable alternative at input 'ALL(a)'"},
-        {"kind":"parser","line":2,"column":13,"message":"mismatched input '=' expecting {')', ','}"}
-      ]
+      "diagnostics": []
     },
     {
       "name": "same-line Unicode distinguishes coordinate units",
       "query": "select(\"中😀\") where(ALL(a)=\"x\")",
       "legacy_errors": [
-        "no viable alternative at input 'ALL(a)'",
-        "mismatched input '=' expecting {')', ','}",
-        "expected whitespace between implicit expressions at 1:22",
-        "expected whitespace between implicit expressions at 1:19"
+        "ALL requires at least two keys"
       ],
       "expression_incomplete": true,
-      "diagnostics": [
-        {"kind":"parser","line":1,"column":25,"message":"no viable alternative at input 'ALL(a)'"},
-        {"kind":"parser","line":1,"column":26,"message":"mismatched input '=' expecting {')', ','}"}
-      ]
+      "diagnostics": []
     }
   ]
 }
