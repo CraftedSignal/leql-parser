@@ -6,7 +6,8 @@ import "context"
 type SemanticQuery struct {
 	// ExpressionIncomplete preserves extraction's source-structure marker.
 	// Flat conditions are best-effort and must not reconstruct an expression.
-	ExpressionIncomplete bool `json:"expression_incomplete,omitempty"`
+	ExpressionIncomplete bool               `json:"expression_incomplete,omitempty"`
+	SyntaxDiagnostics    []SyntaxDiagnostic `json:"syntax_diagnostics,omitempty"`
 	// Loose preserves the trailing WHERE modifier, with scoped provenance on
 	// Conditions. It does not imply universal operator normalization.
 	Loose          bool                   `json:"loose,omitempty"`
@@ -92,6 +93,7 @@ func semanticFromExtraction(result *ParseResult, budget *parseBudget) *SemanticQ
 	semantic := &SemanticQuery{
 		Loose:                result.Loose,
 		ExpressionIncomplete: result.ExpressionIncomplete,
+		SyntaxDiagnostics:    cloneSyntaxDiagnostics(result.SyntaxDiagnostics, budget),
 		Conditions:           cloneSemanticConditions(result.Conditions, budget),
 		GroupByFields:        cloneSemanticStrings(result.GroupByFields, budget),
 		ComputedFields:       cloneSemanticStringMap(result.ComputedFields, budget),

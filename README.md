@@ -57,6 +57,14 @@ This remains a structural marker rather than a general query-validity check.
 Always inspect `Errors`; a false marker is not a validity guarantee. Cancellation and resource rejection still return failure
 without partial conditions or expressions.
 
+`ParseResult` and `SemanticQuery` also expose `SyntaxDiagnostics` (JSON:
+`syntax_diagnostics`, omitted when empty). Each record preserves an error
+callback from the native lexer or parser, with its kind, message, and 1-based
+line and decoded-rune column. These records exclude extraction and semantic
+validation messages that also appear in `Errors`. An empty diagnostics slice
+does not establish that a query is valid or complete; always inspect `Errors`
+and the completeness metadata for the question being answered.
+
 ### Prefix hyphen negation
 
 Rapid7 InsightOps documents a leading hyphen before an expression, string,

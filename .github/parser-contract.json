@@ -6,7 +6,7 @@
     "cmd/generated-corpus/go.mod"
   ],
   "evidence_files": {
-    "README.md": "7519dbe3d0562abf0fe4e124d30e8f575bb50dc1af53eccc87ae63a1de711601",
+    "README.md": "c2949861490b3ac586b312a6cfe04a290a035f055bb4a9d117bc45cc2f717eec",
     "boolean_oracle_test.go": "087aeffcd940a98ac86a7a041bc5b1a79200bec7ee90f5b4507d35d15bbb0e41",
     "clause_metadata_test.go": "b219b17bff11f620b17a8dc24fc95e70eeb89e762b928aa613cb01c6402b7c4f",
     "limits_test.go": "3e5b5f58a77e4c0c3e2271c6100f3a7b478e7cd1aeaec0eb5bed9fce6dba7aa7",
@@ -16,6 +16,8 @@
     "calculation_metadata_test.go": "f9f4476a3cd7b3410ab84b754b9ae8a17cf7efdc42211c71d708cbbba7324d79",
     "having_metadata_test.go": "87571c7b07ae32afe98e375b8b97902c0bf7169c3faab869bcd38b819ee7c42c",
     "expression_completeness_test.go": "f43732729b33ade12b8e2de9b620d555ef32e90c9456a298b3d12b5fa150a0e1",
+    "native_syntax_diagnostics_contract_test.go": "d0b085551f4d236f1afff86fdf384d16616e334bfcb4d459e26d8854b8d9b7a3",
+    "testdata/native_syntax_diagnostics_expectations.json": "ae87f66b726e8b078ce42bd2c7a4879ed2e19138cebb8a68ed913a6eaa955303",
     "variable_scope_test.go": "38e5f825d36b2a6da64ca54fde22cb50f75a3d85dfc5491e0bd7f4e0e1753334",
     "all_string_operators_test.go": "ea3d73d26525eee2e891a4030e8d59876e8b4c11bf709bf9e585f50d87f78ec1",
     "fuzz_recovery_test.go": "5345be986f65e5a67c18e284e998ff74551e5ae776b32856d05e6f40309ce252",
@@ -108,8 +110,13 @@
       "id": "leql.completeness",
       "contract": "Damaged source filters withhold the combined expression, while independently malformed clauses withhold their own structured metadata and retain diagnostics.",
       "declared_status": "supported",
-      "doc_ref": "README.md:29-56 Incomplete input-filter structure; 239-242 Calculation metadata; 269-281 Projection, sorting, and limit metadata",
+      "doc_ref": "README.md:29-56 Incomplete input-filter structure; 60-66 Native syntax diagnostics; 239-242 Calculation metadata; 269-281 Projection, sorting, and limit metadata",
       "evidence": [
+        {
+          "path": "native_syntax_diagnostics_contract_test.go",
+          "symbol": "TestNativeSyntaxDiagnosticsContract",
+          "what_it_asserts": "Across real extraction and analysis APIs, preserves full legacy Errors/completeness while exposing only independently captured native lexer/parser callbacks with exact kind, callback order, message, 1-based rune coordinates and optional JSON shape; checks valid and non-syntax rejection controls plus semantic slice ownership."
+        },
         {
           "path": "clause_metadata_test.go",
           "symbol": "TestClauseMetadataRecovery",
@@ -132,9 +139,10 @@
         }
       ],
       "evidence_strength": [
-        "shape"
+        "shape",
+        "syntax"
       ],
-      "remaining_gap": "Damaged source-filter and clause-local completeness, eight public variants and JSON fallback have direct bounded assertions; unresolved runtime/schema execution is outside their scope."
+      "remaining_gap": "Damaged source-filter and clause-local completeness, eight public variants, JSON fallback and native callback diagnostics have direct bounded assertions; empty native diagnostics do not establish validity, and unresolved runtime/schema execution is outside their scope."
     },
     {
       "id": "leql.unsupported",

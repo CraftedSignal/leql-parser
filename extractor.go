@@ -79,7 +79,8 @@ type ParseResult struct {
 	// ExpressionIncomplete means FROM/WHERE structure is damaged or syntax
 	// damage cannot be confidently assigned to a non-source clause. Conditions remain best-effort; Expression is withheld. This is
 	// not a general validity flag: callers must still inspect Errors.
-	ExpressionIncomplete bool `json:"expression_incomplete,omitempty"`
+	ExpressionIncomplete bool               `json:"expression_incomplete,omitempty"`
+	SyntaxDiagnostics    []SyntaxDiagnostic `json:"syntax_diagnostics,omitempty"`
 	// Loose preserves the trailing WHERE modifier; FROM conditions remain strict.
 	Loose          bool                 `json:"loose,omitempty"`
 	Conditions     []Condition          `json:"conditions"`
@@ -149,6 +150,7 @@ type conditionExtractor struct {
 type errorListener struct {
 	*antlr.DefaultErrorListener
 	errors                   []string
+	syntaxDiagnostics        []SyntaxDiagnostic
 	damage                   []sourceSpan
 	sourceSyntaxDamage       map[antlr.ParserRuleContext]bool
 	unattributedSyntaxDamage bool
@@ -209,7 +211,29 @@ func (l *errorListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol
 			l.unattributedSyntaxDamage = true
 		}
 	}
+	if kind, ok := syntaxDiagnosticKind(recognizer); ok {
+		if l.budget != nil {
+			l.budget.reserveOutput(1)
+		}
+		l.syntaxDiagnostics = append(l.syntaxDiagnostics, SyntaxDiagnostic{
+			Kind:    kind,
+			Line:    line,
+			Column:  column + 1,
+			Message: msg,
+		})
+	}
 	l.errors = append(l.errors, msg)
+}
+
+func syntaxDiagnosticKind(recognizer antlr.Recognizer) (SyntaxDiagnosticKind, bool) {
+	switch recognizer.(type) {
+	case *antlr.BaseLexer, *LEQLLexer:
+		return SyntaxDiagnosticLexer, true
+	case antlr.Parser:
+		return SyntaxDiagnosticParser, true
+	default:
+		return "", false
+	}
 }
 
 // ExtractConditions parses a LEQL query and extracts all field conditions.
@@ -308,6 +332,7 @@ func extractConditionsInternalWithOptions(query string, budget *parseBudget, opt
 		Expression:           extractor.expression,
 		From:                 extractor.from,
 		ExpressionIncomplete: extractor.expressionIncomplete,
+		SyntaxDiagnostics:    mergeSyntaxDiagnostics(lexerErrors.syntaxDiagnostics, parserErrors.syntaxDiagnostics, budget),
 		GroupByFields:        extractor.groupByFields,
 		ComputedFields:       extractor.computedFields,
 		Having:               extractor.having,
